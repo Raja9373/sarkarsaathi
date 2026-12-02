@@ -1,17 +1,20 @@
 import React, { useMemo } from 'react';
 import { investmentRepository, investmentSchemeRepository, opportunityRepository, tenderRepository, newsRepository } from '../infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../infrastructure/repositories/SubsidyRepository';
+import { editorialGuides } from '../data/editorialGuidesData';
 import { getAllOfficialSources, getOfficialSourceSlug } from '../utils/officialSources';
+import { isIndexableOpportunity } from '../utils/seoQualityGate';
 
 export function SearchView({ query, onNavigate }: { query: string; onNavigate: (route: string, slug?: string) => void }) {
   const allItems = useMemo(() => {
     return [
+      ...editorialGuides.map(g => ({ ...g, description: g.summary, itemType: 'Editorial Handbooks', searchTitle: g.title, searchSlug: g.slug, routeBase: '/guides' })),
+      ...subsidyRepository.getPublished().map(i => ({ ...i, itemType: 'Subsidies & Benefits', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/subsidies' })),
       ...investmentRepository.getAll().map(i => ({ ...i, itemType: 'Investments', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/investments' })),
       ...investmentSchemeRepository.getAll().map(i => ({ ...i, itemType: 'Investment Schemes', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/investment-schemes' })),
-      ...opportunityRepository.getAll().map(i => ({ ...i, itemType: 'Opportunities', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/opportunities' })),
+      ...opportunityRepository.getAll().filter(isIndexableOpportunity).map(i => ({ ...i, itemType: 'Opportunities', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/opportunities' })),
       ...tenderRepository.getAll().map(i => ({ ...i, itemType: 'Tenders', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/tenders' })),
       ...newsRepository.getAll().map(i => ({ ...i, itemType: 'News & Updates', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/news' })),
-      ...subsidyRepository.getPublished().map(i => ({ ...i, itemType: 'Subsidies & Benefits', searchTitle: i.title, searchSlug: i.slug || i.id, routeBase: '/subsidies' })),
       ...getAllOfficialSources().map(s => ({ ...s, itemType: 'Official Sources', searchTitle: s.name, searchSlug: getOfficialSourceSlug(s), routeBase: '/official-sources' })),
     ];
   }, []);
@@ -36,9 +39,9 @@ export function SearchView({ query, onNavigate }: { query: string; onNavigate: (
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h1 className="text-3xl font-extrabold text-slate-900 mb-6">Search Results for "{query}"</h1>
+      <h1 className="text-3xl font-extrabold text-slate-900 mb-6">Search Results for &ldquo;{query}&rdquo;</h1>
       {searchResults.length === 0 ? (
-        <p className="text-slate-600">No results found for "{query}". Try checking your spelling or broadening your search.</p>
+        <p className="text-slate-600">No results found for &ldquo;{query}&rdquo;. Try checking your spelling or broadening your search.</p>
       ) : (
         <div className="space-y-8">
           {searchResults.map((group) => (
@@ -51,7 +54,7 @@ export function SearchView({ query, onNavigate }: { query: string; onNavigate: (
                     <p className="text-sm text-slate-600 mt-1 line-clamp-2">{item.description}</p>
                     <button 
                       onClick={() => onNavigate(item.routeBase, item.searchSlug)}
-                      className="mt-3 text-sm text-indigo-600 font-medium hover:underline inline-flex items-center space-x-1"
+                      className="mt-3 text-sm text-indigo-600 font-medium hover:underline inline-flex items-center space-x-1 cursor-pointer"
                     >
                       <span>View Details →</span>
                     </button>

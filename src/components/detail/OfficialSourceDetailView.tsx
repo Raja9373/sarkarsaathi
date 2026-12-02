@@ -1,20 +1,21 @@
 import React, { useMemo } from 'react';
 import { OfficialSource, getOfficialSourceSlug } from '../../utils/officialSources';
-import { opportunityRepository, tenderRepository } from '../../infrastructure/repositories/InvestmentRepository';
+import { opportunityRepository } from '../../infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../../infrastructure/repositories/SubsidyRepository';
+import { editorialGuides } from '../../data/editorialGuidesData';
+import { isIndexableOpportunity, isIndexableOfficialSource } from '../../utils/seoQualityGate';
 import { useSEO } from '../../utils/seo';
 import {
   ExternalLink,
   ShieldCheck,
   Building2,
-  MapPin,
   CheckCircle2,
   ArrowLeft,
-  FileText,
   AlertTriangle,
-  Globe2,
   Layers,
-  Search
+  BookOpen,
+  ArrowRight,
+  Lock
 } from 'lucide-react';
 
 interface OfficialSourceDetailViewProps {
@@ -25,34 +26,96 @@ interface OfficialSourceDetailViewProps {
 
 export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialSourceDetailViewProps) {
   const slug = getOfficialSourceSlug(item);
+  const indexableSource = isIndexableOfficialSource(item);
 
   useSEO({
-    title: `${item.name} - Official Government Portal | SarkarSaathi`,
-    description: `${item.description} Access verified links, digital services, and related government schemes for ${item.authority}.`,
+    title: `${item.name} - Official Government Portal & Citizen Verification Guide | SarkarSaathi`,
+    description: `${item.description} Access verified links, digital citizen services, domain-safety checks, and related schemes for ${item.authority}.`,
     canonicalPath: `/official-sources/${slug}`,
+    noIndex: !indexableSource,
     openGraph: {
-      title: `${item.name} - Verified Government Source`,
+      title: `${item.name} - Verified Official Government Source`,
       description: item.description,
       type: 'website'
     }
   });
 
-  // Find related opportunities, subsidies, or tenders
+  // Match related verified subsidies for BOTH Central and State portals (never empty for Central portals)
   const relatedSubsidies = useMemo(() => {
-    if (!item.state) return [];
-    return subsidyRepository.getPublished()
-      .filter(s => s.state?.toLowerCase() === item.state?.toLowerCase() || s.authority?.toLowerCase().includes(item.state?.toLowerCase() || ''))
-      .slice(0, 4);
-  }, [item.state]);
+    const published = subsidyRepository.getPublished();
+    if (item.state) {
+      const stLower = item.state.toLowerCase();
+      const stateMatches = published.filter(
+        (s) =>
+          s.state?.toLowerCase() === stLower ||
+          s.authority?.toLowerCase().includes(stLower)
+      );
+      if (stateMatches.length >= 2) return stateMatches.slice(0, 4);
+      const centralFallback = published.filter(
+        (s) => !s.state || s.state.toLowerCase() === 'all india' || s.state.toLowerCase() === 'central'
+      );
+      return [...stateMatches, ...centralFallback].slice(0, 4);
+    }
 
+    const tokens = `${item.name} ${item.category} ${item.authority} ${item.description}`.toLowerCase();
+    const scored = published
+      .map((sub) => {
+        const hay = `${sub.title} ${sub.category} ${sub.authority} ${sub.description}`.toLowerCase();
+        let score = 0;
+        if (/kisan|agri|farm|krishi/.test(tokens) && /kisan|agri|farm|kusum|crop/.test(hay)) score += 3;
+        if (/msme|udyam|startup|industry|commerce/.test(tokens) && /msme|pmegp|mudra|startup|udyam|industrial/.test(hay)) score += 3;
+        if (/solar|energy|power|mnre/.test(tokens) && /solar|surya|kusum|energy/.test(hay)) score += 3;
+        if (/health|ayushman|welfare|social|education|scholar/.test(tokens) && /health|ayushman|scholar|housing|awas|women/.test(hay)) score += 3;
+        if (/finance|tax|rbi|bank|pension|dbt/.test(tokens) && /dbt|subsidy|credit|loan|pension/.test(hay)) score += 2;
+        return { sub, score };
+      })
+      .sort((a, b) => b.score - a.score);
+    return scored.slice(0, 4).map((x) => x.sub);
+  }, [item]);
+
+  // Strictly curated indexable opportunities only (zero synthetic bulk records)
   const relatedOpportunities = useMemo(() => {
-    if (!item.state) return [];
-    return opportunityRepository.getAll()
-      .filter(o => o.state?.toLowerCase() === item.state?.toLowerCase() || o.authority?.toLowerCase().includes(item.state?.toLowerCase() || ''))
-      .slice(0, 4);
-  }, [item.state]);
+    const curated = opportunityRepository.getAll().filter(isIndexableOpportunity);
+    if (item.state) {
+      const stLower = item.state.toLowerCase();
+      const matched = curated.filter(
+        (o) =>
+          o.state?.toLowerCase() === stLower ||
+          o.authority?.toLowerCase().includes(stLower)
+      );
+      return (matched.length > 0 ? matched : curated).slice(0, 4);
+    }
+    return curated.slice(0, 4);
+  }, [item]);
+
+  // Contextual Editorial Handbooks relevant to this portal
+  const relatedGuides = useMemo(() => {
+    const tokens = `${item.name} ${item.category} ${item.authority} ${item.description}`.toLowerCase();
+    const picked = editorialGuides.filter((g) => {
+      const gText = `${g.title} ${g.category} ${g.keywords.join(' ')}`.toLowerCase();
+      if (/gem|tender|procure|cppp/.test(tokens) && /gem|procurement|udyam/.test(gText)) return true;
+      if (/rbi|finance|tax|post|pension|bond|securities/.test(tokens) && /54ec|rbi|ppf|nps|senior/.test(gText)) return true;
+      if (/msme|udyam|startup|industry/.test(tokens) && /udyam|pmegp|startup/.test(gText)) return true;
+      if (/kisan|agri|solar|energy|welfare|health|scholar|myscheme/.test(tokens) && /kisan|surya|kusum|ayushman|nsp/.test(gText)) return true;
+      return false;
+    });
+    const scamGuide = editorialGuides.find((g) => g.slug === 'verify-official-gov-in-portals-avoid-sarkari-yojana-scams');
+    const combined = [...picked, ...(scamGuide ? [scamGuide] : []), ...editorialGuides];
+    const seen = new Set<string>();
+    return combined.filter((g) => {
+      if (seen.has(g.id)) return false;
+      seen.add(g.id);
+      return true;
+    }).slice(0, 3);
+  }, [item]);
 
   const isGovDomain = item.officialUrl.includes('.gov.in') || item.officialUrl.includes('.nic.in');
+  let portalHostname = item.officialUrl;
+  try {
+    portalHostname = new URL(item.officialUrl).hostname;
+  } catch {
+    // keep fallback
+  }
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -80,19 +143,19 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
-          className="inline-flex items-center space-x-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition"
+          className="inline-flex items-center space-x-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Official Sources Registry</span>
         </button>
 
-        <div className="text-xs text-slate-500 hidden sm:flex items-center space-x-2">
-          <span className="cursor-pointer hover:underline" onClick={() => onNavigate('/')}>Home</span>
+        <nav aria-label="Breadcrumb" className="text-xs text-slate-500 hidden sm:flex items-center space-x-2">
+          <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/'); }} className="hover:underline">Home</a>
           <span>/</span>
-          <span className="cursor-pointer hover:underline" onClick={() => onNavigate('/official-sources')}>Official Sources</span>
+          <a href="/official-sources" onClick={(e) => { e.preventDefault(); onNavigate('/official-sources'); }} className="hover:underline">Official Sources</a>
           <span>/</span>
           <span className="text-slate-800 font-semibold">{item.name}</span>
-        </div>
+        </nav>
       </div>
 
       {/* Hero Header Card */}
@@ -102,7 +165,7 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
             {item.category}
           </span>
           <span className="px-3 py-1 bg-slate-100 text-slate-700 text-xs font-medium rounded-full">
-            {item.type === 'CENTRAL' ? 'Central Government' : item.type === 'STATE' ? 'State Government' : 'Union Territory'}
+            {item.type === 'CENTRAL' ? 'Central Government Portal' : item.type === 'STATE' ? 'State Government Portal' : 'Union Territory Portal'}
           </span>
           {isGovDomain && (
             <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-full border border-emerald-200 inline-flex items-center gap-1">
@@ -137,28 +200,28 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center space-x-2 px-6 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-2xl shadow-sm transition"
           >
-            <span>Visit Official Portal ({new URL(item.officialUrl).hostname})</span>
+            <span>Visit Official Portal ({portalHostname})</span>
             <ExternalLink className="w-4 h-4" />
           </a>
         </div>
       </div>
 
-      {/* Services and Features Grid */}
+      {/* Services and Verification Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5">
           <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
             <Layers className="w-5 h-5 text-indigo-600" />
-            <span>Digital Services & Applications Available</span>
+            <span>Digital Services &amp; Statutory Functions Available</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Citizens, businesses, and investors can access the following official digital services and public registries on this portal:
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Citizens, MSMEs, and researchers accessing <strong>{item.name}</strong> ({portalHostname}) can complete the following verified workflows directly on the authority&apos;s official infrastructure without paying private intermediaries:
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {(item.services && item.services.length > 0 ? item.services : [
-              'Online Citizen Service Applications',
-              'Direct Welfare Benefit Tracking',
-              'Public Procurement & Tender Notices',
-              'Revenue & Statutory Registry Search'
+              'Online Citizen Service Applications & Status Tracking',
+              'Direct Benefit Transfer (DBT) & Eligibility Verification',
+              'Public Notifications, Gazette Circulars & Guidelines',
+              'Statutory Grievance Redressal & Helpdesk Access'
             ]).map((service, idx) => (
               <div key={idx} className="p-3.5 bg-slate-50 border border-slate-100 rounded-2xl flex items-start space-x-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -169,14 +232,14 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
         </div>
 
         <div className="bg-slate-50 rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
-          <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+          <h2 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
             <ShieldCheck className="w-4 h-4 text-indigo-600" />
-            <span>Verification & Trust</span>
-          </h3>
+            <span>Domain Audit &amp; Trust Record</span>
+          </h2>
           <ul className="text-xs text-slate-600 space-y-3">
             <li className="flex items-start space-x-2">
               <span className="font-bold text-indigo-600">•</span>
-              <span><strong>Source Type:</strong> {item.sourceType}</span>
+              <span><strong>Source Classification:</strong> {item.sourceType}</span>
             </li>
             {item.state && (
               <li className="flex items-start space-x-2">
@@ -186,36 +249,111 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
             )}
             <li className="flex items-start space-x-2">
               <span className="font-bold text-indigo-600">•</span>
-              <span><strong>Endpoint URL:</strong> <code className="text-[11px] bg-white px-1.5 py-0.5 rounded border">{item.officialUrl}</code></span>
+              <span><strong>Verified HTTPS Endpoint:</strong> <code className="text-[11px] bg-white px-1.5 py-0.5 rounded border break-all">{item.officialUrl}</code></span>
             </li>
             <li className="flex items-start space-x-2">
               <span className="font-bold text-indigo-600">•</span>
-              <span><strong>Last Verification:</strong> {item.lastVerified || 'March 2026'}</span>
+              <span><strong>Last Editorial Audit:</strong> {item.lastVerified || 'December 2026'}</span>
             </li>
           </ul>
         </div>
       </div>
 
-      {/* Related Content from this State / Authority */}
+      {/* Citizen Domain Safety & Application Preparation Checklist */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
+        <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+          <Lock className="w-5 h-5 text-emerald-600" />
+          <span>Before You Apply on {portalHostname}: Citizen Verification Checklist</span>
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1.5">
+            <h3 className="font-bold text-slate-900">1. Confirm the Exact Domain &amp; HTTPS Lock</h3>
+            <p>
+              Verify that your browser address bar displays <code>https://{portalHostname}</code> before entering Aadhaar, PAN, or bank credentials. Look-alike domains ending in <code>.com</code>, <code>.org.in</code>, or <code>.info</code> demanding registration fees are private middlemen or phishing clones.
+            </p>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1.5">
+            <h3 className="font-bold text-slate-900">2. Keep NPCI Aadhaar-Bank Seeding Active</h3>
+            <p>
+              Central and state monetary benefits routed through PFMS use the NPCI Aadhaar Payment Bridge (APB). Confirm your primary savings account is actively seeded in the NPCI mapper via UIDAI before submitting fresh welfare or scholarship forms.
+            </p>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1.5">
+            <h3 className="font-bold text-slate-900">3. Never Share OTPs or Pay Unofficial Commission</h3>
+            <p>
+              Statutory portals operated by {item.authority} never request UPI PINs, screen-sharing apps, or WhatsApp transfers to approve applications. Always save the official PDF acknowledgement receipt and application reference ID.
+            </p>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1.5">
+            <h3 className="font-bold text-slate-900">4. Use Official Grievance Channels for Delays</h3>
+            <p>
+              If an online application remains pending beyond notified citizen-charter timelines, escalate using the portal&apos;s built-in grievance module or the Central Government&apos;s CPGRAMS portal (<code>pgportal.gov.in</code>) with your reference number.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Related Editorial Handbooks */}
+      {relatedGuides.length > 0 && (
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+              <BookOpen className="w-5 h-5 text-indigo-600" />
+              <span>Related In-Depth Editorial Handbooks</span>
+            </h2>
+            <a
+              href="/guides"
+              onClick={(e) => { e.preventDefault(); onNavigate('/guides'); }}
+              className="text-xs font-bold text-indigo-600 hover:underline"
+            >
+              All {editorialGuides.length} Guides &rarr;
+            </a>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {relatedGuides.map((g) => (
+              <a
+                key={g.id}
+                href={`/guides/${g.slug}`}
+                onClick={(e) => { e.preventDefault(); onNavigate('/guides', g.slug); }}
+                className="p-4 border border-slate-200 rounded-2xl hover:border-indigo-400 hover:bg-indigo-50/20 transition flex flex-col justify-between space-y-2.5"
+              >
+                <div>
+                  <span className="text-[10px] font-bold text-indigo-700 uppercase bg-indigo-50 px-2 py-0.5 rounded">{g.category}</span>
+                  <h3 className="text-sm font-bold text-slate-900 mt-1.5 leading-snug">{g.shortTitle}</h3>
+                  <p className="text-xs text-slate-600 mt-1 line-clamp-2">{g.summary}</p>
+                </div>
+                <span className="text-xs font-bold text-indigo-700 inline-flex items-center space-x-1">
+                  <span>Read Guide ({g.readTimeMinutes} min)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Related Verified Subsidies */}
       {relatedSubsidies.length > 0 && (
         <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900">
-              Government Subsidies & Schemes in {item.state || item.authority}
+              Verified Government Subsidies &amp; Schemes ({item.state || 'National'})
             </h2>
-            <button
-              onClick={() => onNavigate('/subsidies')}
+            <a
+              href="/subsidies"
+              onClick={(e) => { e.preventDefault(); onNavigate('/subsidies'); }}
               className="text-xs font-semibold text-indigo-600 hover:underline"
             >
               View all subsidies &rarr;
-            </button>
+            </a>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {relatedSubsidies.map(sub => (
-              <div
+            {relatedSubsidies.map((sub) => (
+              <a
                 key={sub.id}
-                onClick={() => onNavigate('/subsidies', sub.slug || sub.id)}
-                className="p-4 border border-slate-100 rounded-2xl hover:border-indigo-200 hover:bg-indigo-50/20 cursor-pointer transition flex flex-col justify-between"
+                href={`/subsidies/${sub.slug || sub.id}`}
+                onClick={(e) => { e.preventDefault(); onNavigate('/subsidies', sub.slug || sub.id); }}
+                className="p-4 border border-slate-100 rounded-2xl hover:border-indigo-200 hover:bg-indigo-50/20 transition flex flex-col justify-between"
               >
                 <div>
                   <span className="text-[10px] font-bold text-indigo-600 uppercase">{sub.category || 'Subsidy'}</span>
@@ -223,45 +361,53 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
                   <p className="text-xs text-slate-500 mt-1 line-clamp-2">{sub.description}</p>
                 </div>
                 <div className="mt-3 text-[11px] font-medium text-indigo-600 flex items-center justify-between">
-                  <span>{sub.benefitType || 'Government Grant'}</span>
+                  <span className="truncate max-w-[200px]">{sub.maximumBenefit || sub.benefitType || 'Government Grant'}</span>
                   <span>View Details &rarr;</span>
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </section>
       )}
 
+      {/* Curated National Grants & Opportunities */}
       {relatedOpportunities.length > 0 && (
         <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900">
-              Investment & Development Opportunities in {item.state || item.authority}
+              Curated National Grants &amp; Innovation Calls ({item.state || 'Pan-India'})
             </h2>
-            <button
-              onClick={() => item.state ? onNavigate(`/opportunities/state/${item.state.toLowerCase().replace(/\s+/g, '-')}`) : onNavigate('/opportunities')}
+            <a
+              href={item.state ? `/opportunities/state/${item.state.toLowerCase().replace(/\s+/g, '-')}` : '/opportunities'}
+              onClick={(e) => {
+                e.preventDefault();
+                item.state
+                  ? onNavigate('/opportunities', `state/${item.state.toLowerCase().replace(/\s+/g, '-')}`)
+                  : onNavigate('/opportunities');
+              }}
               className="text-xs font-semibold text-indigo-600 hover:underline"
             >
-              Explore all state opportunities &rarr;
-            </button>
+              Explore curated opportunities &rarr;
+            </a>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {relatedOpportunities.map(opp => (
-              <div
+            {relatedOpportunities.map((opp) => (
+              <a
                 key={opp.id}
-                onClick={() => onNavigate('/opportunities', opp.slug || opp.id)}
-                className="p-4 border border-slate-100 rounded-2xl hover:border-indigo-200 hover:bg-indigo-50/20 cursor-pointer transition flex flex-col justify-between"
+                href={`/opportunities/${opp.slug || opp.id}`}
+                onClick={(e) => { e.preventDefault(); onNavigate('/opportunities', opp.slug || opp.id); }}
+                className="p-4 border border-slate-100 rounded-2xl hover:border-indigo-200 hover:bg-indigo-50/20 transition flex flex-col justify-between"
               >
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase">{opp.sector || 'General Opportunity'}</span>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase">{opp.sector || 'National Grant'}</span>
                   <h3 className="text-sm font-bold text-slate-900 mt-1 line-clamp-1">{opp.title}</h3>
                   <p className="text-xs text-slate-500 mt-1 line-clamp-2">{opp.description}</p>
                 </div>
                 <div className="mt-3 text-[11px] font-medium text-indigo-600 flex items-center justify-between">
-                  <span>{opp.authority || 'State Authority'}</span>
-                  <span>View Project &rarr;</span>
+                  <span className="truncate max-w-[200px]">{opp.authority || 'Government of India'}</span>
+                  <span>View Call &rarr;</span>
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </section>
@@ -271,7 +417,7 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
       <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 sm:p-5 flex items-start space-x-3 text-xs text-amber-900">
         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong>Independent Aggregator Notice:</strong> SarkarSaathi is an independent informational platform and is not officially affiliated with or an agency of {item.authority}. All external links point directly to official government web domains. We encourage citizens to verify terms directly on the official portal.
+          <strong>Independent Civic Research Notice:</strong> SarkarSaathi.org is an independent public-interest research publication and is not officially affiliated with or endorsed by {item.authority}. All official portal buttons link directly to verified government domains; always confirm live circulars on {portalHostname}.
         </p>
       </div>
     </div>

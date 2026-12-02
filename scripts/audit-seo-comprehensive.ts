@@ -445,13 +445,15 @@ if (!fs.existsSync(DIST_DIR)) {
       : `Thin pages (${thinIndexedPages.length}): ${thinIndexedPages.slice(0, 6).join(', ')}`
   );
 
-  // Verify horizontal semantic cross-linking mesh & rich JSON-LD on sampled detail pages across all 8 categories
+  // Verify horizontal semantic cross-linking mesh & rich JSON-LD on sampled indexed detail pages across all 8 categories
+  const firstIndexedCentralPortal = sitemapUrls
+    .map((u) => new URL(u).pathname.replace(/^\/+|\/+$/g, ''))
+    .find((p) => p.startsWith('official-sources/')) || 'official-sources';
   const sampledDetails = [
-    'official-sources/west-bengal-portal',
-    'official-sources/uttarakhand-portal',
-    'investments/andhra-pradesh-state-development-loan',
-    'investments/sovereign-green-bond-40-year',
-    'investments/rites-corporate-debt',
+    firstIndexedCentralPortal,
+    'investments/state-development-loans',
+    'investments/sovereign-green-bonds',
+    'investments/rbi-floating-rate-savings-bonds-2020',
     'investment-schemes/atal-incubation-centres',
     'subsidies/pm-kisan-samman-nidhi',
     'questions/q-nw-009',
@@ -476,8 +478,40 @@ if (!fs.existsSync(DIST_DIR)) {
     'Horizontal Topic-Cluster Internal Linking Mesh Across All Detail Categories',
     weakCrossLinks.length === 0,
     weakCrossLinks.length === 0
-      ? `All ${sampledDetails.length} sampled detail pages across 8 categories have >= 8 unique internal links including editorial /guides/* handbooks`
+      ? `All ${sampledDetails.length} sampled indexed detail pages across 8 categories have >= 8 unique internal links including editorial /guides/* handbooks`
       : `Weak internal links: ${weakCrossLinks.join('; ')}`
+  );
+
+  // AdSense Quality Gate: Verify thin programmatic stubs & duplicate state portals are excluded from sitemap, noindexed, and stripped of adsbygoogle.js
+  const prunedStubPaths = [
+    'investments/rites-corporate-debt',
+    'investments/andhra-pradesh-state-development-loan',
+    'investments/consumption-fmcg-thematic-fund',
+    'investments/54ec-capital-gains-bonds',
+    'official-sources/west-bengal-portal',
+  ];
+  const stubFailures: string[] = [];
+  for (const stub of prunedStubPaths) {
+    if (sitemapUrls.includes(`https://sarkarsaathi.org/${stub}`)) {
+      stubFailures.push(`${stub} still in sitemap.xml`);
+    }
+    const stubHtmlPath = path.join(DIST_DIR, stub, 'index.html');
+    if (fs.existsSync(stubHtmlPath)) {
+      const stubHtml = fs.readFileSync(stubHtmlPath, 'utf8');
+      if (!stubHtml.includes('content="noindex, follow"')) {
+        stubFailures.push(`${stub} missing noindex, follow`);
+      }
+      if (stubHtml.includes('adsbygoogle.js')) {
+        stubFailures.push(`${stub} still loads adsbygoogle.js`);
+      }
+    }
+  }
+  check(
+    'AdSense Thin-Stub Quarantine (Excluded from Sitemap, Noindexed & AdSense Stripped)',
+    stubFailures.length === 0 && guideUrls.length >= 18,
+    stubFailures.length === 0 && guideUrls.length >= 18
+      ? `All ${prunedStubPaths.length} sampled thin/duplicate stubs cleanly quarantined (noindex + zero AdSense script) & ${guideUrls.length} original editorial handbooks published`
+      : `Issues: ${stubFailures.join('; ')} | guides=${guideUrls.length}`
   );
 }
 

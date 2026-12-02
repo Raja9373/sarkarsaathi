@@ -19,10 +19,10 @@ describe('Question Intelligence Phase 8 — Performance Measurement & Prioritiza
 
     const sitemapContent = fs.readFileSync(path.resolve('public/sitemap.xml'), 'utf-8');
     const sitemapUrls = sitemapContent.match(/<loc>(.*?)<\/loc>/g) || [];
-    // Doorway & thin-template remediation: 10,438 repetitive bulk opportunity pages (paimana-proj-*, OPP-P1-*)
-    // and 996 quarantined synthetic subsidies are excluded from public sitemap, leaving ~809 high-value unique URLs.
+    // Doorway & AdSense thin-stub remediation: bulk opportunity templates, quarantined synthetic subsidies,
+    // non-sovereign/duplicate investment stubs, and duplicate state portal stubs are excluded from public sitemap.
     assert.ok(
-      sitemapUrls.length >= 750 && sitemapUrls.length <= 2000,
+      sitemapUrls.length >= 550 && sitemapUrls.length <= 2000,
       `Sitemap URL count must reflect clean doorway-filtered catalogue (got ${sitemapUrls.length})`
     );
 

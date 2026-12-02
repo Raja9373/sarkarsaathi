@@ -3,7 +3,9 @@ import { Investment } from '../../types';
 import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
 import { DetailCalculator } from './DetailCalculator';
+import { editorialGuides } from '../../data/editorialGuidesData';
 import {
+  BookOpen,
   Building2,
   Calendar,
   CheckCircle2,
@@ -530,13 +532,57 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
         )}
       </div>
 
+      {/* 12B. Related Original Editorial Handbooks & Investor Due-Diligence Context */}
+      <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-5">
+        <div className="space-y-1.5">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <BookOpen className="w-5 h-5 text-indigo-600" />
+            <span>Related Editorial Handbooks &amp; Tax Analysis</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Before allocating capital into <strong>{item.title}</strong>, compare post-tax returns, statutory lock-in penalties, and liquidity trade-offs across India&apos;s sovereign fixed-income options using our in-depth research guides:
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {(() => {
+            const hay = `${item.title} ${item.category} ${item.slug}`.toLowerCase();
+            const matched = editorialGuides.filter((g) => {
+              const gt = `${g.title} ${g.category} ${g.slug}`.toLowerCase();
+              if (/54ec|capital gain/.test(hay) && /54ec/.test(gt)) return true;
+              if (/nps|pension|epf|ups|atal/.test(hay) && /nps|senior|ppf/.test(gt)) return true;
+              if (/senior|scss|pomis|floating|frsb/.test(hay) && /senior|ppf|rbi/.test(gt)) return true;
+              if (/treasury|g-sec|gsec|sdl|state development|green bond|cash management/.test(hay) && /rbi-retail-direct|sovereign-gold-bonds/.test(gt)) return true;
+              if (/kvp|nsc|post office|ppf|sukanya/.test(hay) && /ppf|kvp/.test(gt)) return true;
+              return g.category === 'Sovereign Investments' || g.category === 'Small Savings';
+            });
+            return matched.slice(0, 3).map((guide) => (
+              <a
+                key={guide.id}
+                href={`/guides/${guide.slug}`}
+                className="p-4 rounded-2xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/20 transition flex flex-col justify-between space-y-2"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">{guide.category}</span>
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 mt-1.5 leading-snug">{guide.shortTitle}</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-600 mt-1 line-clamp-2">{guide.summary}</p>
+                </div>
+                <span className="text-xs font-bold text-indigo-700 inline-flex items-center space-x-1">
+                  <span>Read Complete Guide ({guide.readTimeMinutes} min)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </a>
+            ));
+          })()}
+        </div>
+      </section>
+
       {/* 13. OFFICIAL SOURCE TRANSPARENCY & VERIFICATION */}
       <SourceTransparencyCard
         authority={item.authority}
         sourceAuthority={item.sourceAuthority}
         sourceUrl={item.sourceUrl}
         verificationStatus={item.verificationStatus}
-        lastVerifiedDate={item.lastVerifiedDate || '2026-03-16'}
+        lastVerifiedDate={item.lastVerifiedDate || '2026-12-03'}
       />
     </div>
   );

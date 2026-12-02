@@ -39,6 +39,8 @@ export interface EditorialGuide {
   faqs: EditorialGuideFaq[];
 }
 
+import { extendedEditorialGuides } from './editorialGuidesExtended';
+
 export const editorialGuides: EditorialGuide[] = [
   {
     id: 'guide-54ec-bonds',
@@ -828,7 +830,8 @@ export const editorialGuides: EditorialGuide[] = [
         answer: 'No. SarkarSaathi.org is an independent, non-governmental civic research and educational publication. We never collect Aadhaar/PAN numbers, never charge fees, and always direct citizens to the official .gov.in portal to submit applications.'
       }
     ]
-  }
+  },
+  ...extendedEditorialGuides
 ];
 
 export function getGuideBySlug(slug: string): EditorialGuide | undefined {

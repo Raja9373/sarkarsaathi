@@ -1,15 +1,19 @@
-import { Opportunity } from '../types';
+import { Opportunity, Investment } from '../types';
+import { OfficialSource } from './officialSources';
 
 /**
- * Programmatic SEO Quality Gate (Phase 6 & Phase 9)
+ * Programmatic SEO & AdSense Quality Gate (Phase 6, Phase 9 & AdSense Core Quality Audit)
  *
  * Ensures public XML sitemaps and indexation tags include only genuinely unique,
- * high-utility editorial pages and exclude mass-templated / numbered records
- * that cause soft-404, doorway, or duplicate-content penalties in Google Search.
+ * high-utility editorial and government-backed pages, excluding:
+ * - Mass-templated / numbered bulk infrastructure opportunity records
+ * - Near-duplicate state-swapped SDL stubs, closed/historical debt stubs, private NBFC NCDs,
+ *   and generic mutual fund category stubs that dilute site-wide content value
+ * - Duplicate state portal link-out pages (already covered by /opportunities/state/:slug)
  *
  * Note: All records remain accessible to users inside the application repository,
  * state/sector filters, and site search. Only search-engine indexation signals
- * (sitemap inclusion and robots meta) are filtered.
+ * (sitemap inclusion, robots meta, and AdSense ad serving) are filtered.
  */
 
 const BULK_ID_PREFIXES = ['paimana-proj-', 'OPP-P1-'];
@@ -41,6 +45,97 @@ export function isIndexableOpportunity(opp: Partial<Opportunity> | null | undefi
   }
 
   return true;
+}
+
+/**
+ * Sovereign & Statutory Investment Indexation Gate
+ *
+ * Keeps genuinely authoritative, unique Government of India, RBI, Post Office,
+ * Statutory Pension, Section 54EC, and Public-Sector ETF instruments indexed while
+ * noindexing near-duplicate SDL state clones, historical debt-free stubs, private
+ * NBFC NCDs, and off-topic mutual fund category stubs.
+ */
+const INDEXABLE_INVESTMENT_CATEGORIES = new Set<string>([
+  'Tax-Saving Bonds',
+  'Small Savings',
+  'Pension & Retirement',
+  'Retirement & Fixed Income',
+  'Fixed Income',
+  'Pension',
+  'Government Securities',
+  'Retirement',
+  'Pension & Farmer Welfare',
+  'Green Sovereign Securities',
+  'Tax Saving Equity',
+  'Development Bank Bonds',
+  'Capital Gains Bonds',
+  'Government Savings Schemes',
+  'Infrastructure Bonds',
+  'Pensions & Social Security',
+]);
+
+const EXPLICIT_INDEXABLE_INVESTMENT_SLUGS = new Set<string>([
+  'sovereign-gold-bonds',
+  'gold-exchange-traded-funds',
+  'electronic-gold-receipts',
+  'bharat-22-etf',
+  'cpse-etf-disinvestment',
+  'bharat-bond-etf-april-2030',
+  'sbi-long-term-infrastructure-bonds',
+  'powergrid-invit',
+  'national-highways-infra-trust',
+]);
+
+const EXCLUDED_DUPLICATE_OR_THIN_INVESTMENT_SLUGS = new Set<string>([
+  '54ec-capital-gains-bonds', // duplicate of 54ec-capital-gain-bonds
+  'sovereign-gold-bond-scheme', // duplicate of sovereign-gold-bonds
+  'floating-rate-savings-bonds', // duplicate of rbi-floating-rate-savings-bonds-2020
+  'mmtc-pamp-digital-gold', // private digital gold
+  'silver-exchange-traded-funds', // non-sovereign commodity ETF
+  'bharat-bond-etf-april-2031', // maturity clone of bharat-bond-etf-april-2030
+  'bharat-bond-etf-april-2032', // maturity clone
+  'bharat-bond-etf-april-2033', // maturity clone
+  'nifty-bank-index-etf-fund', // private equity sector ETF
+  'nifty-it-sector-index-etf', // private equity sector ETF
+  '10-year-constant-maturity-gsec-etf', // generic ETF variant
+]);
+
+export function isIndexableInvestment(inv: Partial<Investment> | null | undefined): boolean {
+  if (!inv) return false;
+  const slug = String(inv.slug || inv.id || '').trim().toLowerCase();
+  const category = String(inv.category || '').trim();
+  const status = String(inv.status || '').toUpperCase();
+
+  if (!slug || !inv.title) return false;
+
+  // Exclude known duplicate/redundant maturity clones
+  if (EXCLUDED_DUPLICATE_OR_THIN_INVESTMENT_SLUGS.has(slug)) {
+    return false;
+  }
+
+  // Exclude historical/closed or debt-free stub profiles
+  if (status.includes('DEBT-FREE') || status.includes('HISTORICAL')) {
+    return false;
+  }
+
+  if (EXPLICIT_INDEXABLE_INVESTMENT_SLUGS.has(slug)) {
+    return true;
+  }
+
+  return INDEXABLE_INVESTMENT_CATEGORIES.has(category);
+}
+
+/**
+ * Official Source Indexation Gate
+ *
+ * Indexes the 18 Central Government statutory portal hubs (RBI, MyScheme, GeM, CPPP,
+ * PM-KISAN, Udyam, Income Tax, etc.) while keeping the 36 state portal link-out pages
+ * browsable in-app with noindex, follow to prevent doorway duplication with
+ * /opportunities/state/:state pages.
+ */
+export function isIndexableOfficialSource(src: Partial<OfficialSource> | null | undefined): boolean {
+  if (!src || !src.name || !src.officialUrl) return false;
+  return src.type === 'CENTRAL';
 }
 
 export function getOpportunityIndexSummary(opportunities: Opportunity[]): {

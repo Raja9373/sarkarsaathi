@@ -3,6 +3,7 @@ import { Opportunity } from '../../types';
 import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
 import { opportunityRepository } from '../../infrastructure/repositories/InvestmentRepository';
+import { isIndexableOpportunity } from '../../utils/seoQualityGate';
 import {
   MapPin,
   Briefcase,
@@ -67,7 +68,7 @@ const Disclaimer: React.FC<{ item: Opportunity }> = ({ item }) => {
 };
 
 const RelatedOpportunities: React.FC<{ item: Opportunity }> = ({ item }) => {
-  const allOpportunities = useMemo(() => opportunityRepository.getAll(), []);
+  const allOpportunities = useMemo(() => opportunityRepository.getAll().filter(isIndexableOpportunity), []);
   const related = useMemo(() => {
     return allOpportunities
       .filter(o => o.id !== item.id && (o.sector === item.sector || o.state === item.state))

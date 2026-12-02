@@ -17,7 +17,7 @@ import {
   stateOfficialSources,
 } from '../src/utils/officialSources';
 import { SECTOR_ROUTES } from '../src/utils/sitemapGenerator';
-import { isIndexableOpportunity } from '../src/utils/seoQualityGate';
+import { isIndexableOpportunity, isIndexableInvestment, isIndexableOfficialSource } from '../src/utils/seoQualityGate';
 import {
   getGovernmentServiceSchema,
   getInvestmentBreadcrumbSchema,
@@ -438,7 +438,7 @@ function runPrerender(): void {
       bodyHtml: `
         <article class="space-y-6">
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Sovereign Bonds, Section 54EC Capital Gains Bonds &amp; Public Sector ETFs</h1>
-          <p class="text-gray-700 leading-relaxed">Compare ${investments.length} verified fixed-income, sovereign-guaranteed, and PSU investment instruments backed by the Government of India, RBI, and AAA-rated Navratna/Maharatna enterprises — covering Section 54EC LTCG tax exemptions (5.25% p.a.), RBI Floating Rate Bonds (8.05% p.a.), Sovereign Gold Bonds, State Development Loans (SDLs), and CPSE/Bharat Bond ETFs.</p>
+          <p class="text-gray-700 leading-relaxed">Compare ${investments.filter(isIndexableInvestment).length} verified fixed-income, sovereign-guaranteed, and statutory Government of India investment instruments backed by the Ministry of Finance, RBI, and Post Office — covering Section 54EC LTCG tax exemptions (5.25% p.a.), RBI Floating Rate Bonds (8.05% p.a.), PPF, SSY, SCSS, NPS, G-Secs, T-Bills, Sovereign Gold Bonds, State Development Loans (SDLs), and CPSE/Bharat Bond ETFs.</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             <div class="p-4 bg-blue-50 rounded-xl border border-blue-200"><h2 class="font-bold text-blue-900 mb-1">Section 54EC Capital Gains Bonds</h2><p class="text-blue-950">Save Long-Term Capital Gains tax up to ₹50 Lakh per financial year via REC, PFC, and IRFC bonds (5-year statutory lock-in, 5.25% p.a. annual payout).</p></div>
             <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200"><h2 class="font-bold text-emerald-900 mb-1">RBI &amp; Sovereign Debt</h2><p class="text-emerald-950">Zero-default G-Secs, T-Bills, State Development Loans (SDLs), and RBI Floating Rate Savings Bonds via RBI Retail Direct.</p></div>
@@ -446,6 +446,7 @@ function runPrerender(): void {
           </div>
           <ul class="space-y-2 bg-white p-6 rounded-xl border border-gray-200">
             ${investments
+              .filter(isIndexableInvestment)
               .map(
                 (inv) =>
                   `<li><a href="/investments/${escapeHtml(inv.slug)}" class="font-bold text-blue-800 underline">${escapeHtml(inv.title)}</a> — <span>${escapeHtml(inv.expectedReturn || inv.category || 'Sovereign Security')} · ${escapeHtml(inv.authority || 'Government of India')}</span></li>`
@@ -1096,11 +1097,13 @@ function runPrerender(): void {
     }
   }
 
-  // 3. All Sovereign Investments (/investments/:slug)
+  // 3. All Sovereign Investments (/investments/:slug) — Non-sovereign/thin stubs get noindex, follow + AdSense stripped
+  const indexableInvestments = investments.filter(isIndexableInvestment);
   for (let invIdx = 0; invIdx < investments.length; invIdx++) {
     const inv = investments[invIdx];
     const slug = inv.slug || inv.id;
     const routePath = `/investments/${slug}`;
+    const invIndexable = isIndexableInvestment(inv);
     const minInv = inv.minInvestment ? `₹${inv.minInvestment.toLocaleString('en-IN')}` : 'As notified';
     const maxInv = inv.maxInvestment ? (typeof inv.maxInvestment === 'number' ? `₹${inv.maxInvestment.toLocaleString('en-IN')}` : inv.maxInvestment) : 'No upper limit';
     const returnVal = inv.expectedReturn || inv.notifiedRate || 'Sovereign Rate';
@@ -1130,10 +1133,16 @@ function runPrerender(): void {
 
     const categoryContextHtml = `<section class="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200"><h2 class="text-base font-bold text-gray-900 mb-1">Investor Access, Liquidity &amp; Regulatory Context</h2><p class="text-sm text-gray-700 leading-relaxed">${escapeHtml(buildInvestmentCategoryContext(inv))}</p></section>`;
 
-    const siblingInvestments = pickCircularSiblings(investments, invIdx, 4, (x) => x.category === inv.category);
+    const idxInIndexable = indexableInvestments.findIndex((x) => (x.slug || x.id) === slug);
+    const siblingInvestments = pickCircularSiblings(
+      indexableInvestments,
+      idxInIndexable >= 0 ? idxInIndexable : invIdx % Math.max(1, indexableInvestments.length),
+      4,
+      (x) => x.category === inv.category
+    );
     const invGuides = pickRelatedGuides(`${inv.title} ${inv.category || ''} ${inv.description || ''} ${taxVal}`, 2);
     const siblingInvHtml = renderRelatedLinksSection(
-      `Related ${inv.category || 'Sovereign Investment'} Instruments`,
+      `Related Sovereign &amp; Statutory Investment Instruments`,
       siblingInvestments.map((x) => ({
         href: `/investments/${x.slug || x.id}`,
         label: x.title,
@@ -1168,6 +1177,7 @@ function runPrerender(): void {
       title: `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Rules | SarkarSaathi`,
       description: `${inv.title}: Check current interest rate (${returnVal}), sovereign backing (${inv.authority || 'Government of India'}), Section 54EC / 80C tax exemption, lock-in period (${lockVal}), and application steps.`,
       ogType: 'article',
+      noIndex: !invIndexable,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Sovereign Investments', path: '/investments' },
@@ -1645,7 +1655,13 @@ function runPrerender(): void {
       })
       .slice((srcIdx * 2) % Math.max(1, curatedOpportunities.length - 4), ((srcIdx * 2) % Math.max(1, curatedOpportunities.length - 4)) + 4);
 
-    const siblingPortals = pickCircularSiblings(officialSources, srcIdx, 4, (x) => (x as any).type === srcAny.type);
+    const indexablePortals = officialSources.filter(isIndexableOfficialSource);
+    const idxInPortals = indexablePortals.findIndex((p) => getOfficialSourceSlug(p) === slug);
+    const siblingPortals = pickCircularSiblings(
+      indexablePortals,
+      idxInPortals >= 0 ? idxInPortals : srcIdx % Math.max(1, indexablePortals.length),
+      4
+    );
     const portalGuides = pickRelatedGuides(`verify gov.in official portal scam safety ${src.name} ${src.authority} ${src.description || ''}`, 2);
 
     const portalSubsidiesHtml = renderRelatedLinksSection(
@@ -1667,7 +1683,7 @@ function runPrerender(): void {
     );
 
     const siblingPortalsHtml = renderRelatedLinksSection(
-      stateName ? 'Related State & Union Territory Official Portals' : 'Related Central Ministry & Statutory Regulator Portals',
+      'Related Central Ministry & Statutory Regulator Portals',
       siblingPortals.map((sp) => ({
         href: `/official-sources/${getOfficialSourceSlug(sp)}`,
         label: sp.name,
@@ -1698,10 +1714,13 @@ function runPrerender(): void {
       mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
     };
 
+    const sourceIndexable = isIndexableOfficialSource(src);
+
     writeRouteHtml(templateHtml, {
       routePath,
       title: `${src.name} — Verified Official Government Portal Guide | SarkarSaathi`,
       description: `${src.name} (${src.authority}): Official .gov.in portal link (${portalHref}), verified digital citizen services, applicable subsidies, and domain security checklist.`,
+      noIndex: !sourceIndexable,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Official Sources', path: '/official-sources' },

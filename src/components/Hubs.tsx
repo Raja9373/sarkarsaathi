@@ -10,6 +10,7 @@ import { CatalogQueryManager } from '../ingestion/catalogManager';
 import { MasterDetailView } from './detail/MasterDetailView';
 import { useSEO, updateSEO } from '../utils/seo';
 import { getAllOfficialSources, getOfficialSourceSlug, addStateOfficialSources } from '../utils/officialSources';
+import { isIndexableOpportunity, isIndexableInvestment } from '../utils/seoQualityGate';
 import { ContextualFAQSection } from './ContextualFAQSection';
 
 export { MasterDetailView };
@@ -25,6 +26,7 @@ export function HomeView({ onNavigate }: HubProps) {
   const [quickQuery, setQuickQuery] = useState<string>('');
 
   const publishedSubsidies = useMemo(() => subsidyRepository.getPublished(), []);
+  const latestPolicyNews = useMemo(() => newsRepository.getAll().slice(0, 4), []);
 
   const matchedSubsidies = useMemo(() => {
     return publishedSubsidies.filter((sub) => {
@@ -192,6 +194,72 @@ export function HomeView({ onNavigate }: HubProps) {
               <HeroIndiaGateVisual />
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Featured Original Long-Form Editorial Handbooks & Policy Analysis (2026) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full inline-block mb-2">
+              Original Research · Worked Rupee Math &amp; Primary .gov.in Citations
+            </span>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              Featured In-Depth Editorial Handbooks &amp; Statutory Guides (2026)
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-3xl">
+              Plain-English analytical handbooks written and fact-checked by the SarkarSaathi Editorial Desk covering Section 54EC capital gains tax math, NPS vs UPS vs EPF, Ayushman Vaya Vandana (70+), PM Surya Ghar solar net-metering, Udyam/GeM procurement compliance, and RBI Retail Direct G-Secs.
+            </p>
+          </div>
+          <a
+            href="/guides"
+            onClick={(e) => { e.preventDefault(); onNavigate('/guides'); }}
+            className="text-indigo-700 hover:text-indigo-900 font-bold text-xs sm:text-sm flex items-center space-x-1.5 cursor-pointer transition shrink-0"
+          >
+            <span>Explore All {editorialGuides.length} Editorial Handbooks</span>
+            <ArrowRight className="w-4 h-4" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[
+            editorialGuides[0],
+            editorialGuides[10],
+            editorialGuides[11],
+            editorialGuides[1],
+            editorialGuides[12],
+            editorialGuides[13],
+          ].filter(Boolean).map((guide) => (
+            <a
+              key={guide.id}
+              href={`/guides/${guide.slug}`}
+              onClick={(e) => { e.preventDefault(); onNavigate('/guides', guide.slug); }}
+              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md hover:border-indigo-400 transition cursor-pointer flex flex-col justify-between group"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-100">
+                    {guide.category}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {guide.readTimeMinutes} min read · {guide.lastUpdated}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-slate-900 group-hover:text-indigo-700 transition leading-snug">
+                  {guide.shortTitle}
+                </h3>
+                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                  {guide.summary}
+                </p>
+              </div>
+              <div className="pt-3.5 mt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium truncate max-w-[165px]">{guide.authorName}</span>
+                <span className="font-bold text-indigo-700 flex items-center shrink-0">
+                  Read Handbook <ArrowRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-0.5 transition" />
+                </span>
+              </div>
+            </a>
+          ))}
         </div>
       </section>
 
@@ -436,9 +504,9 @@ export function HomeView({ onNavigate }: HubProps) {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-1">Infrastructure &amp; Industrial Opportunities</h3>
+              <h3 className="text-base font-bold text-slate-900 mb-1">National Research Grants &amp; Innovation Calls</h3>
               <p className="text-xs text-slate-500 leading-relaxed mb-3">
-                State-wise industrial parks, PLI manufacturing corridors, and PAIMANA infrastructure projects across India.
+                Curated BIRAC, DST NIDHI, ANRF, National Quantum Mission fellowships, and verified state industrial portals across India.
               </p>
             </div>
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-blue-600 group-hover:text-blue-700">
@@ -499,121 +567,60 @@ export function HomeView({ onNavigate }: HubProps) {
         </div>
       </section>
 
-      {/* Featured Verified Government Subsidies & Direct Benefit Schemes */}
+      {/* Additional Deep-Dive Editorial Handbooks (Guides 7–12) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full inline-block mb-2">
-              Statutory &amp; Ministry Verified
+              Retirement, Rural Solar, Scholarships &amp; MSME Playbooks
             </span>
             <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Flagship Central &amp; State Government Subsidies
+              More Original Research Guides &amp; Troubleshooting Handbooks
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-              Direct Benefit Transfer (DBT) programmes, capital investment subsidies, and interest subvention schemes audited against official ministry guidelines.
-            </p>
-          </div>
-          <a
-            href="/subsidies"
-            onClick={(e) => { e.preventDefault(); onNavigate('/subsidies'); }}
-            className="text-emerald-700 hover:text-emerald-800 font-bold text-xs sm:text-sm flex items-center space-x-1.5 cursor-pointer transition shrink-0"
-          >
-            <span>Browse All {publishedSubsidies.length} Verified Subsidies</span>
-            <ArrowRight className="w-4 h-4" />
-          </a>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {publishedSubsidies.slice(0, 6).map((sub) => (
-            <a
-              key={sub.id}
-              href={`/subsidies/${sub.slug}`}
-              onClick={(e) => { e.preventDefault(); onNavigate('/subsidies', sub.slug); }}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md hover:border-emerald-300 transition cursor-pointer flex flex-col justify-between group"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800">
-                    {sub.category}
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {sub.state || 'All India'}
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 transition leading-snug">
-                  {sub.title}
-                </h3>
-                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                  {sub.description}
-                </p>
-              </div>
-              <div className="pt-4 mt-4 border-t border-slate-100 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400 font-semibold">Key Benefit:</span>
-                  <span className="font-bold text-emerald-700 truncate max-w-[190px]">
-                    {sub.maximumBenefit || sub.subsidyAmount || sub.benefitType}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs font-bold text-indigo-600 pt-1">
-                  <span>Check Eligibility &amp; Documents</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
-                </div>
-              </div>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      {/* Featured In-Depth Editorial Handbooks & Research Guides (2026) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full inline-block mb-2">
-              Original Research &amp; Worked Rupee Examples
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              In-Depth Editorial Handbooks &amp; Statutory Guides (2026)
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-              Long-form analytical explainers written by our editorial research desk covering Section 54EC tax math, PM Surya Ghar net-metering, GeM L1/CRAC compliance, and small savings comparisons.
-            </p>
           </div>
           <a
             href="/guides"
             onClick={(e) => { e.preventDefault(); onNavigate('/guides'); }}
-            className="text-indigo-700 hover:text-indigo-800 font-bold text-xs sm:text-sm flex items-center space-x-1.5 cursor-pointer transition shrink-0"
+            className="text-emerald-700 hover:text-emerald-900 font-bold text-xs sm:text-sm flex items-center space-x-1.5 cursor-pointer transition shrink-0"
           >
-            <span>Read All {editorialGuides.length} Editorial Handbooks</span>
+            <span>Browse All {editorialGuides.length} Guides</span>
             <ArrowRight className="w-4 h-4" />
           </a>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {editorialGuides.slice(0, 6).map((guide) => (
+          {[
+            editorialGuides[14],
+            editorialGuides[15],
+            editorialGuides[16],
+            editorialGuides[17],
+            editorialGuides[2],
+            editorialGuides[4],
+          ].filter(Boolean).map((guide) => (
             <a
               key={guide.id}
               href={`/guides/${guide.slug}`}
               onClick={(e) => { e.preventDefault(); onNavigate('/guides', guide.slug); }}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md hover:border-indigo-300 transition cursor-pointer flex flex-col justify-between group"
+              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md hover:border-emerald-400 transition cursor-pointer flex flex-col justify-between group"
             >
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-100">
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-100">
                     {guide.category}
                   </span>
                   <span className="text-[11px] font-semibold text-slate-500">
                     {guide.readTimeMinutes} min read
                   </span>
                 </div>
-                <h3 className="text-base font-bold text-slate-900 group-hover:text-indigo-700 transition leading-snug">
+                <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 transition leading-snug">
                   {guide.shortTitle}
                 </h3>
                 <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
                   {guide.summary}
                 </p>
               </div>
-              <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
-                <span>Read Complete Handbook</span>
+              <div className="pt-3.5 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-700">
+                <span>Read Step-by-Step Guide</span>
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
               </div>
             </a>
@@ -770,108 +777,86 @@ export function HomeView({ onNavigate }: HubProps) {
         </div>
       </section>
 
-      {/* Trending Searches & State-Wise Internal Linking Hub (SEO Crawl Mesh) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 space-y-6">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full inline-block mb-2">
-              Pan-India Scheme &amp; State Directory · लोकप्रिय सरकारी योजनाएं
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              Trending Sarkari Yojana Searches &amp; State Portals (2026)
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1">
-              Direct access to high-demand Central subsidies, sovereign tax-saving instruments, and state-level industrial &amp; welfare directories.
-            </p>
+      {/* Latest Regulatory Policy Briefs & Editorial Verification Standards */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full inline-block mb-2">
+                Policy Desk · Official Ministry &amp; Regulatory Circulars
+              </span>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                Latest Statutory Policy Updates &amp; Regulatory Briefs
+              </h2>
+            </div>
+            <a
+              href="/news"
+              onClick={(e) => { e.preventDefault(); onNavigate('/news'); }}
+              className="text-blue-700 hover:text-blue-900 font-bold text-xs sm:text-sm flex items-center space-x-1 shrink-0"
+            >
+              <span>View All Policy Updates</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-            {/* Column 1: High-Volume Subsidies */}
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-2">
-                Popular Government Subsidies
-              </h3>
-              <ul className="space-y-2 text-xs sm:text-sm">
-                {publishedSubsidies.slice(0, 8).map((s) => (
-                  <li key={s.id}>
-                    <a
-                      href={`/subsidies/${s.slug}`}
-                      onClick={(e) => { e.preventDefault(); onNavigate('/subsidies', s.slug); }}
-                      className="text-slate-300 hover:text-amber-300 transition flex items-center justify-between gap-2"
-                    >
-                      <span className="truncate">{s.title}</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {latestPolicyNews.map((brief: any) => (
+              <a
+                key={brief.id}
+                href={`/news/${brief.slug || brief.id}`}
+                onClick={(e) => { e.preventDefault(); onNavigate('/news', brief.slug || brief.id); }}
+                className="p-4 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-slate-50/70 transition flex flex-col justify-between space-y-2.5 group"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                    <span className="text-blue-700 font-bold">{brief.authority || brief.category || 'Policy Circular'}</span>
+                    <span>{brief.publishedDate || brief.lastVerifiedDate || '2026'}</span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-700 leading-snug">
+                    {brief.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                    {brief.description || brief.whatHappened}
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-blue-700 inline-flex items-center space-x-1 pt-1">
+                  <span>Read Policy Analysis</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
 
-            {/* Column 2: State-Wise Portals */}
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-2">
-                State-Wise Schemes &amp; Projects (राज्यवार योजनाएं)
-              </h3>
-              <div className="grid grid-cols-2 gap-2 text-xs sm:text-sm">
-                {[
-                  { name: 'Uttar Pradesh', slug: 'uttar-pradesh' },
-                  { name: 'Maharashtra', slug: 'maharashtra' },
-                  { name: 'Madhya Pradesh', slug: 'madhya-pradesh' },
-                  { name: 'Rajasthan', slug: 'rajasthan' },
-                  { name: 'Bihar', slug: 'bihar' },
-                  { name: 'Gujarat', slug: 'gujarat' },
-                  { name: 'Haryana', slug: 'haryana' },
-                  { name: 'Karnataka', slug: 'karnataka' },
-                  { name: 'Tamil Nadu', slug: 'tamil-nadu' },
-                  { name: 'West Bengal', slug: 'west-bengal' },
-                  { name: 'Delhi', slug: 'delhi' },
-                  { name: 'Punjab', slug: 'punjab' },
-                  { name: 'Telangana', slug: 'telangana' },
-                  { name: 'Andhra Pradesh', slug: 'andhra-pradesh' },
-                  { name: 'Odisha', slug: 'odisha' },
-                  { name: 'Assam', slug: 'assam' },
-                ].map((st) => (
-                  <a
-                    key={st.slug}
-                    href={`/opportunities/state/${st.slug}`}
-                    onClick={(e) => { e.preventDefault(); onNavigate('/opportunities', `state/${st.slug}`); }}
-                    className="text-slate-300 hover:text-sky-300 transition truncate"
-                  >
-                    • {st.name}
-                  </a>
-                ))}
-              </div>
+        {/* Editorial Verification & Independence Charter */}
+        <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-3xl">
+            <div className="inline-flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Independent Civic Research &amp; 4-Stage Fact-Checking Standard</span>
             </div>
-
-            {/* Column 3: Sectors & Financial Tools */}
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800 pb-2">
-                Key Sectors &amp; Financial Calculators
-              </h3>
-              <ul className="space-y-2 text-xs sm:text-sm">
-                {[
-                  { label: 'Agriculture & Kisan Subsidies', path: '/opportunities', slug: 'sector/agriculture', href: '/opportunities/sector/agriculture' },
-                  { label: 'MSME & Startup Grants', path: '/opportunities', slug: 'sector/msme', href: '/opportunities/sector/msme' },
-                  { label: 'Renewable Energy & Solar Rooftop', path: '/opportunities', slug: 'sector/renewable-energy', href: '/opportunities/sector/renewable-energy' },
-                  { label: 'Manufacturing & PLI Incentives', path: '/opportunities', slug: 'sector/manufacturing', href: '/opportunities/sector/manufacturing' },
-                  { label: 'PPF, SSY & 54EC Tax Calculators', path: '/tools', slug: undefined, href: '/tools' },
-                  { label: 'Scheme Side-by-Side Comparison', path: '/comparisons', slug: undefined, href: '/comparisons' },
-                  { label: 'Hindi & Hinglish Citizen Q&A', path: '/questions', slug: undefined, href: '/questions' },
-                  { label: 'Verified .gov.in Portal Directory', path: '/official-sources', slug: undefined, href: '/official-sources' },
-                ].map((link) => (
-                  <li key={link.href}>
-                    <a
-                      href={link.href}
-                      onClick={(e) => { e.preventDefault(); onNavigate(link.path, link.slug); }}
-                      className="text-slate-300 hover:text-emerald-300 transition flex items-center justify-between gap-2"
-                    >
-                      <span className="truncate">{link.label}</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
+              Audited Against Primary .gov.in, RBI &amp; Ministry of Finance Circulars
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              SarkarSaathi.org is an independent research publication — not a government agency or broker. Every handbook, calculator rate, and scheme eligibility rule is audited against official gazette notifications, and reported updates are reviewed by our editorial desk within 24–48 business hours.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <a
+              href="/about"
+              onClick={(e) => { e.preventDefault(); onNavigate('/about'); }}
+              className="px-4 py-2.5 bg-white text-slate-900 hover:bg-slate-100 rounded-xl text-xs font-bold transition"
+            >
+              Read Editorial Methodology
+            </a>
+            <a
+              href="/contact"
+              onClick={(e) => { e.preventDefault(); onNavigate('/contact'); }}
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-xl text-xs font-bold transition"
+            >
+              Report a Scheme Update
+            </a>
           </div>
         </div>
       </section>
@@ -1404,9 +1389,9 @@ export function GenericHubView({
 export function ComparisonsView({ onNavigate }: { onNavigate?: (route: string, slug?: string) => void } = {}) {
   const [comparisonTab, setComparisonTab] = useState<'investments' | 'schemes' | 'opportunities'>('investments');
   
-  const allInvestments = useMemo(() => investmentRepository.getAll(), []);
+  const allInvestments = useMemo(() => investmentRepository.getAll().filter(isIndexableInvestment), []);
   const allSchemes = useMemo(() => investmentSchemeRepository.getAll(), []);
-  const allOpportunities = useMemo(() => opportunityRepository.getAll(), []);
+  const allOpportunities = useMemo(() => opportunityRepository.getAll().filter(isIndexableOpportunity), []);
 
   // Selected IDs for comparison
   const [selectedInvestments, setSelectedInvestments] = useState<string[]>([

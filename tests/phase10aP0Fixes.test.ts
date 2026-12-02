@@ -69,7 +69,7 @@ describe('Phase 10A: Verified P0 Fixes Regression Suite', () => {
 
     assert.equal(new Set(urls).size, urls.length, 'Sitemap must contain zero duplicate URLs');
     assert.ok(
-      urls.length >= 750 && urls.length <= 2000,
+      urls.length >= 550 && urls.length <= 2000,
       `Sitemap must reflect doorway-filtered high-value URLs (got ${urls.length})`
     );
 
