@@ -2271,6 +2271,9 @@ export function OfficialSourcesView({ onNavigate }: { onNavigate?: (route: strin
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredSources.map(s => {
           const slug = getOfficialSourceSlug(s);
+          const stateSlug = s.state ? s.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
+          const targetRoute = s.type === 'CENTRAL' || !stateSlug ? '/official-sources' : '/opportunities';
+          const targetSlug = s.type === 'CENTRAL' || !stateSlug ? slug : `state/${stateSlug}`;
           return (
             <div key={s.officialUrl} className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between shadow-xs hover:border-slate-300 transition">
               <div>
@@ -2281,7 +2284,7 @@ export function OfficialSourcesView({ onNavigate }: { onNavigate?: (route: strin
                   </span>
                 </div>
                 <h4 
-                  onClick={() => onNavigate && onNavigate('/official-sources', slug)}
+                  onClick={() => onNavigate && onNavigate(targetRoute, targetSlug)}
                   className="font-bold text-slate-900 mt-1 mb-2 hover:text-indigo-600 cursor-pointer"
                 >
                   {s.name}
@@ -2293,10 +2296,10 @@ export function OfficialSourcesView({ onNavigate }: { onNavigate?: (route: strin
               <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2">
                 {onNavigate && (
                   <button
-                    onClick={() => onNavigate('/official-sources', slug)}
+                    onClick={() => onNavigate(targetRoute, targetSlug)}
                     className="flex-1 py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl text-center transition"
                   >
-                    View Details
+                    {s.type === 'CENTRAL' ? 'View Details' : 'State Schemes & Grants'}
                   </button>
                 )}
                 <a 

@@ -311,7 +311,7 @@ if (!fs.existsSync(DIST_DIR)) {
       : `Synthetic links leaked in: ${syntheticLeaks.join(', ')}`
   );
 
-  // Zero broken comparison links & zero noIndex AdSense script leaks
+  // Zero broken/noindexed links & zero noIndex AdSense script leaks
   const compHtml = fs.readFileSync(path.join(DIST_DIR, 'comparisons', 'index.html'), 'utf8');
   const brokenCompLinks = [
     '/investment-schemes/public-provident-fund-ppf',
@@ -319,20 +319,28 @@ if (!fs.existsSync(DIST_DIR)) {
     '/investment-schemes/senior-citizens-savings-scheme-scss',
     '/investments/rec-54ec-capital-gain-bonds',
     '/investments/rbi-floating-rate-savings-bonds"',
+    '/investments/sovereign-gold-bond-scheme"',
   ].filter((bad) => compHtml.includes(bad));
   const legacyNoIndexHtml = fs.readFileSync(
     path.join(DIST_DIR, 'opportunities', 'haryana-industrial-investment-project-79', 'index.html'),
     'utf8'
   );
-  const noIndexStrippedAdsense = !legacyNoIndexHtml.includes('adsbygoogle.js');
+  const legacyArchivePath = path.join(DIST_DIR, 'legacy-archive', 'index.html');
+  const legacyArchiveHtml = fs.existsSync(legacyArchivePath) ? fs.readFileSync(legacyArchivePath, 'utf8') : '';
+  const noIndexStrippedAdsense =
+    !legacyNoIndexHtml.includes('adsbygoogle.js') &&
+    Boolean(legacyArchiveHtml) &&
+    legacyArchiveHtml.includes('content="noindex, follow"') &&
+    !legacyArchiveHtml.includes('adsbygoogle.js');
   const rootHasAdsenseMeta = rootHtml.includes('name="google-adsense-account" content="ca-pub-9048615701580913"');
+  const rootHasSitemapAnchor = rootHtml.includes('href="/sitemap.xml"');
   check(
-    'AdSense Policy Hygiene (Zero Broken Comparison Links, No Ad Script on Noindex Pages, Ownership Meta Active)',
-    brokenCompLinks.length === 0 && noIndexStrippedAdsense && rootHasAdsenseMeta,
-    `Broken comparison links: ${brokenCompLinks.length}; AdSense stripped on noindex: ${noIndexStrippedAdsense}; Root meta active: ${rootHasAdsenseMeta}`
+    'AdSense Policy Hygiene & Clean Crawl Links (Zero Noindex Script Leaks, No /sitemap.xml Anchor)',
+    brokenCompLinks.length === 0 && noIndexStrippedAdsense && rootHasAdsenseMeta && !rootHasSitemapAnchor,
+    `Broken links: ${brokenCompLinks.length}; AdSense stripped on noindex & legacy-archive: ${noIndexStrippedAdsense}; Root meta active: ${rootHasAdsenseMeta}; Footer sitemap anchor absent: ${!rootHasSitemapAnchor}`
   );
 
-  // Vercel SPA Rewrite & GSC 404 Permanent Redirect Coverage Audit
+  // Vercel SPA Rewrite & GSC 404/Redirect Hygiene Audit
   const rewrites = vercelCfg.rewrites || [];
   const cleanUrlsRewriteSafe =
     !vercelCfg.cleanUrls ||
@@ -344,7 +352,7 @@ if (!fs.existsSync(DIST_DIR)) {
     `cleanUrls=${Boolean(vercelCfg.cleanUrls)}; rewrite destination='/' active: ${hasSpaFallback}; forbidden '/index.html' destination absent: ${cleanUrlsRewriteSafe}`
   );
 
-  // Compile vercel.json redirect patterns into regex matchers and verify all 13 GSC 404 URLs + zero curated collisions
+  // Compile vercel.json redirect & rewrite patterns into regex matchers
   const compileVercelPattern = (source: string): RegExp => {
     const regexStr = source
       .replace(/:([a-zA-Z0-9_]+)\(([^)]+)\)/g, '($2)')
@@ -358,8 +366,48 @@ if (!fs.existsSync(DIST_DIR)) {
     permanent: Boolean(r.permanent),
     regex: compileVercelPattern(String(r.source)),
   }));
+  const compiledArchiveRewrites = rewrites
+    .filter((rw: any) => rw.destination === '/legacy-archive')
+    .map((rw: any) => ({
+      source: String(rw.source),
+      destination: String(rw.destination),
+      regex: compileVercelPattern(String(rw.source)),
+    }));
+  const compiledNoindexHeaders = (vercelCfg.headers || [])
+    .filter((h: any) =>
+      Array.isArray(h.headers) &&
+      h.headers.some((kv: any) => kv.key === 'X-Robots-Tag' && String(kv.value).includes('noindex'))
+    )
+    .map((h: any) => compileVercelPattern(String(h.source)));
 
-  const gsc404Urls = [
+  // Genuine moved non-existent legacy paths keep 301/308 redirects
+  const legacyAliasRedirectUrls = [
+    '/delhi/driving-licence',
+    '/investment-schemes/pli-food-processing',
+    '/karnataka/aadhaar-update',
+    '/dadra-nagar-haveli-daman-diu/land-jamabandi-records',
+    '/disclaimer.html',
+  ];
+  const brokenLegacyAlias: string[] = [];
+  for (const urlPath of legacyAliasRedirectUrls) {
+    const matched = compiledRedirects.find((r: any) => r.permanent && r.regex.test(urlPath));
+    if (!matched) {
+      brokenLegacyAlias.push(`${urlPath} (missing redirect)`);
+    } else {
+      const destClean = matched.destination.replace(/^\/+|\/+$/g, '');
+      const destHtml = destClean
+        ? path.join(DIST_DIR, destClean, 'index.html')
+        : path.join(DIST_DIR, 'index.html');
+      if (!fs.existsSync(destHtml)) {
+        brokenLegacyAlias.push(`${urlPath} -> ${matched.destination} (missing target)`);
+      }
+    }
+  }
+
+  // Synthetic bulk opportunity URLs (including pharma-infrastructure-project-19 & 10 GSC bulk slugs)
+  // MUST NOT 301/308 redirect (eliminates GSC "Page with redirect"), and MUST rewrite to /legacy-archive + X-Robots-Tag: noindex, follow
+  const bulkGscUrls = [
+    '/opportunities/pharma-infrastructure-project-19',
     '/opportunities/mospi-paimana-infrastructure-project-1553-coal',
     '/opportunities/bihar-industrial-investment-project-75',
     '/opportunities/maharashtra-industrial-development-opportunity-12',
@@ -367,48 +415,44 @@ if (!fs.existsSync(DIST_DIR)) {
     '/opportunities/chhattisgarh-industrial-investment-project-99',
     '/opportunities/sagarmala-port-project-48',
     '/opportunities/madhya-pradesh-industrial-investment-project-46',
-    '/delhi/driving-licence',
     '/opportunities/manufacturing-industrial-project-3',
-    '/investment-schemes/pli-food-processing',
     '/opportunities/union-territory-investment-project-18',
     '/opportunities/state-energy-infrastructure-project-85',
-    '/karnataka/aadhaar-update',
   ];
-
-  const unmatchedGsc404: string[] = [];
-  const brokenRedirectDestinations: string[] = [];
-  for (const urlPath of gsc404Urls) {
-    const matched = compiledRedirects.find((r: any) => r.permanent && r.regex.test(urlPath));
-    if (!matched) {
-      unmatchedGsc404.push(urlPath);
-    } else {
-      const destClean = matched.destination.replace(/^\/+|\/+$/g, '');
-      const destHtml = destClean
-        ? path.join(DIST_DIR, destClean, 'index.html')
-        : path.join(DIST_DIR, 'index.html');
-      if (!fs.existsSync(destHtml)) {
-        brokenRedirectDestinations.push(`${urlPath} -> ${matched.destination}`);
-      }
+  const bulkArchiveFailures: string[] = [];
+  for (const bp of bulkGscUrls) {
+    if (compiledRedirects.some((r: any) => r.regex.test(bp))) {
+      bulkArchiveFailures.push(`${bp} (still 308-redirected)`);
+    }
+    if (!compiledArchiveRewrites.some((r: any) => r.regex.test(bp))) {
+      bulkArchiveFailures.push(`${bp} (missing /legacy-archive rewrite)`);
+    }
+    if (!compiledNoindexHeaders.some((rx: RegExp) => rx.test(bp))) {
+      bulkArchiveFailures.push(`${bp} (missing X-Robots-Tag: noindex header)`);
     }
   }
   check(
-    'All 13 GSC Reported 404 URLs Have Permanent 301 Redirects to Existing Pre-Rendered Pages',
-    unmatchedGsc404.length === 0 && brokenRedirectDestinations.length === 0,
-    unmatchedGsc404.length === 0 && brokenRedirectDestinations.length === 0
-      ? `13/13 GSC 404 URLs permanently redirect to live pre-rendered pages in dist/`
-      : `Unmatched: ${unmatchedGsc404.join(', ')} | Broken dest: ${brokenRedirectDestinations.join(', ')}`
+    'GSC 404 Aliases Redirected & Bulk Project URLs Quarantined via Noindex /legacy-archive Rewrite (Zero Page-with-Redirect Flood)',
+    brokenLegacyAlias.length === 0 && bulkArchiveFailures.length === 0,
+    brokenLegacyAlias.length === 0 && bulkArchiveFailures.length === 0
+      ? `${legacyAliasRedirectUrls.length} legacy aliases redirect cleanly; all ${bulkGscUrls.length} bulk project URLs serve HTTP 200 noindex /legacy-archive`
+      : `Aliases: ${brokenLegacyAlias.join(', ')} | Bulk: ${bulkArchiveFailures.join(', ')}`
   );
 
-  // Verify ZERO of the 62 curated indexable opportunities are accidentally caught by any redirect rule
+  // Verify ZERO of the 62 curated indexable opportunities are caught by any redirect, rewrite, or noindex header rule
   const curatedCollisions = curatedOppUrls.filter((ou) => {
     const p = new URL(ou).pathname;
-    return compiledRedirects.some((r: any) => r.regex.test(p));
+    return (
+      compiledRedirects.some((r: any) => r.regex.test(p)) ||
+      compiledArchiveRewrites.some((r: any) => r.regex.test(p)) ||
+      compiledNoindexHeaders.some((rx: RegExp) => rx.test(p))
+    );
   });
   check(
-    'Zero Redirect Collisions on All 62 Curated Indexable Opportunities',
+    'Zero Redirect, Archive-Rewrite, or Noindex Collisions on All 62 Curated Indexable Opportunities',
     curatedCollisions.length === 0,
     curatedCollisions.length === 0
-      ? `0 / ${curatedOppUrls.length} curated opportunities redirected (100% preserved at HTTP 200)`
+      ? `0 / ${curatedOppUrls.length} curated opportunities redirected or noindexed (100% preserved at HTTP 200 indexable)`
       : `Collisions: ${curatedCollisions.join(', ')}`
   );
 

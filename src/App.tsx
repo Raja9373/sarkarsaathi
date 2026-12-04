@@ -275,20 +275,27 @@ export default function App() {
       } else if (currentRoute === '/opportunities') {
         if (selectedSlug.startsWith('state/')) {
           const state = selectedSlug.split('/')[1];
+          const normalizedState = state.toLowerCase().replace(/[^a-z0-9]+/g, '');
+          const matchedSource = stateOfficialSources.find((s) => {
+            if (!s.state) return false;
+            const stNorm = s.state.toLowerCase().replace(/[^a-z0-9]+/g, '');
+            return stNorm === normalizedState || stNorm.includes(normalizedState) || normalizedState.includes(stNorm);
+          });
+          const displayState = matchedSource?.state || state.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
           const canonicalPath = `/opportunities/state/${state}`;
           const ogImage = getHubOgImage(canonicalPath);
           updateSEO({
-            title: `${state} Government Opportunities, Grants & Startup Schemes | SarkarSaathi`,
-            description: `Browse verified government opportunities, tenders, innovation grants, and startup initiatives in ${state}. Verified from official portals.`,
+            title: `${displayState} Government Opportunities, Verified Subsidies & Official Portal | SarkarSaathi`,
+            description: `Explore verified ${displayState} citizen portal services, Central & State government subsidies, startup grants, and innovation fellowships applicable in ${displayState}.`,
             canonicalPath,
-            keywords: `${state} government schemes, ${state} grants, ${state} startup opportunities, sarkarsaathi`,
+            keywords: `${displayState} government schemes, ${displayState} grants, ${displayState} startup opportunities, sarkarsaathi`,
             openGraph: {
-              title: `${state} Government Opportunities & Grants Directory`,
-              description: `Browse verified government opportunities, tenders, innovation grants, and startup initiatives in ${state}.`,
+              title: `${displayState} Government Opportunities & Subsidies Directory`,
+              description: `Explore verified ${displayState} citizen portal services, Central & State government subsidies, and open national grants.`,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'website',
               image: ogImage,
-              imageAlt: `${state} Government Opportunities`,
+              imageAlt: `${displayState} Government Opportunities`,
               imageWidth: '1200',
               imageHeight: '630',
             },
@@ -297,20 +304,28 @@ export default function App() {
         }
         if (selectedSlug.startsWith('sector/')) {
           const sector = selectedSlug.split('/')[1];
+          let displaySector = sector.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+          if (sector.toLowerCase() === 'it-ites-technology-parks' || sector.toLowerCase() === 'technology') {
+            displaySector = 'IT, ITeS & Technology Parks';
+          } else if (sector.toLowerCase() === 'renewable-energy-solar' || sector.toLowerCase() === 'renewable-energy') {
+            displaySector = 'Renewable Energy & Solar';
+          } else if (sector.toLowerCase() === 'quantum-technologies-deep-tech') {
+            displaySector = 'Quantum Technologies & Deep Tech';
+          }
           const canonicalPath = `/opportunities/sector/${sector}`;
           const ogImage = getHubOgImage(canonicalPath);
           updateSEO({
-            title: `${sector} Sector Government Grants, Projects & Schemes | SarkarSaathi`,
-            description: `Explore verified central and state public opportunities, development grants, and innovation funding in the ${sector} sector.`,
+            title: `${displaySector} Government Grants, Subsidies & Fellowships | SarkarSaathi`,
+            description: `Explore verified central and state government grants, research fellowships, and innovation funding in the ${displaySector} sector across India.`,
             canonicalPath,
-            keywords: `${sector} government grants, ${sector} schemes, india innovation funding`,
+            keywords: `${displaySector} government grants, ${displaySector} schemes, india innovation funding`,
             openGraph: {
-              title: `${sector} Sector Government Grants & Opportunities`,
-              description: `Explore verified central and state public opportunities, development grants, and innovation funding in ${sector}.`,
+              title: `${displaySector} Government Grants & Opportunities`,
+              description: `Explore verified central and state public opportunities, development grants, and innovation funding in ${displaySector}.`,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'website',
               image: ogImage,
-              imageAlt: `${sector} Sector Opportunities`,
+              imageAlt: `${displaySector} Opportunities`,
               imageWidth: '1200',
               imageHeight: '630',
             },

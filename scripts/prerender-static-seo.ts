@@ -60,6 +60,7 @@ interface BreadcrumbStep {
 interface PageMeta {
   routePath: string; // e.g., '/subsidies/pm-kisan-samman-nidhi'
   canonicalPath?: string; // defaults to routePath
+  omitCanonical?: boolean;
   title: string;
   description: string;
   keywords?: string;
@@ -155,21 +156,26 @@ function buildHtmlDocument(templateHtml: string, meta: PageMeta): string {
     /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
     `<meta property="og:image" content="${escapeHtml(ogImage)}" />`
   );
-  if (/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i.test(html)) {
-    html = html.replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`
-    );
+  if (meta.omitCanonical) {
+    html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/gi, '');
+    html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/gi, '');
   } else {
-    html = html.replace('</head>', `    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n  </head>`);
-  }
-  if (/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i.test(html)) {
-    html = html.replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
-    );
-  } else {
-    html = html.replace('</head>', `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n  </head>`);
+    if (/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i.test(html)) {
+      html = html.replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+        `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`
+      );
+    } else {
+      html = html.replace('</head>', `    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n  </head>`);
+    }
+    if (/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i.test(html)) {
+      html = html.replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+        `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
+      );
+    } else {
+      html = html.replace('</head>', `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n  </head>`);
+    }
   }
   html = html.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
@@ -414,6 +420,10 @@ function runPrerender(): void {
       title: `Government Subsidies & Sarkari Yojana List 2026 (${publishedSubsidies.length}+ Verified Schemes) | SarkarSaathi`,
       description: `Complete directory of ${publishedSubsidies.length}+ verified Central & State Government subsidies, PM-KISAN, PM Surya Ghar Solar, PMEGP MSME grants, eligibility & online apply links.`,
       keywords: 'sarkari yojana 2026, government subsidies india, pm kisan, pm surya ghar solar subsidy, pmegp loan subsidy, msme grant',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Subsidies & Benefits', path: '/subsidies' },
+      ],
       bodyHtml: `
         <h1 class="text-2xl font-bold mb-3">Verified Central &amp; State Government Subsidies Directory (${publishedSubsidies.length} Schemes)</h1>
         <p class="mb-6 text-gray-700">Browse official Direct Benefit Transfer (DBT) welfare schemes, agricultural machinery subsidies, rooftop solar grants, and MSME credit-linked subsidies verified against .gov.in notifications.</p>
@@ -638,7 +648,7 @@ function runPrerender(): void {
             <a href="/investment-schemes" class="text-blue-700 underline font-bold">PPF, SSY &amp; SCSS Schemes</a>
             <a href="/comparisons" class="text-blue-700 underline font-bold">Side-by-Side Comparison Matrix</a>
             <a href="/subsidies" class="text-blue-700 underline font-bold">Government Subsidies Directory</a>
-            <a href="/guides" class="text-blue-700 underline font-bold">All 10 Editorial Handbooks</a>
+            <a href="/guides" class="text-blue-700 underline font-bold">All ${editorialGuides.length} Editorial Handbooks</a>
           </div>
         </article>`,
     },
@@ -671,7 +681,7 @@ function runPrerender(): void {
                 <tr><td class="p-3 font-bold"><a href="/investments/senior-citizens-savings-scheme" class="text-blue-700 underline">Senior Citizens Savings Scheme (SCSS)</a></td><td class="p-3">8.2% p.a. (Quarterly)</td><td class="p-3">5 Years (+3 yrs ext.)</td><td class="p-3">₹1,000 – ₹30 Lakh</td><td class="p-3">Sec 80C Deduction; Interest Taxable</td></tr>
                 <tr><td class="p-3 font-bold"><a href="/investments/rbi-floating-rate-savings-bonds-2020" class="text-blue-700 underline">RBI Floating Rate Savings Bonds</a></td><td class="p-3">8.05% p.a. (Half-Yearly)</td><td class="p-3">7 Years</td><td class="p-3">₹1,000 – No Upper Cap</td><td class="p-3">Interest Taxable; Sovereign Backed</td></tr>
                 <tr><td class="p-3 font-bold"><a href="/investments/54ec-capital-gain-bonds" class="text-blue-700 underline">54EC Capital Gain Bonds (REC/PFC/IRFC)</a></td><td class="p-3">5.25% p.a. (Annual)</td><td class="p-3">5 Years Non-Transferable</td><td class="p-3">₹10,000 – ₹50 Lakh/FY</td><td class="p-3">100% LTCG Exemption u/s 54EC</td></tr>
-                <tr><td class="p-3 font-bold"><a href="/investments/sovereign-gold-bond-scheme" class="text-blue-700 underline">Sovereign Gold Bonds (SGB)</a></td><td class="p-3">2.50% p.a. + Gold Price</td><td class="p-3">8 Years (5th yr exit)</td><td class="p-3">1 gm – 4 kg (Individual)</td><td class="p-3">Capital Gains Tax-Free at Maturity</td></tr>
+                <tr><td class="p-3 font-bold"><a href="/investments/sovereign-gold-bonds" class="text-blue-700 underline">Sovereign Gold Bonds (SGB)</a></td><td class="p-3">2.50% p.a. + Gold Price</td><td class="p-3">8 Years (5th yr exit)</td><td class="p-3">1 gm – 4 kg (Individual)</td><td class="p-3">Capital Gains Tax-Free at Maturity</td></tr>
               </tbody>
             </table>
           </div>
@@ -745,12 +755,13 @@ function runPrerender(): void {
             </ul>
           </section>
           <section class="bg-white p-6 rounded-xl border border-gray-200">
-            <h2 class="text-xl font-bold text-gray-900 mb-4">State &amp; Union Territory Official Citizen &amp; Investment Portals (${stateOfficialSources.length})</h2>
+            <h2 class="text-xl font-bold text-gray-900 mb-4">State &amp; Union Territory Official Citizen &amp; Investment Directories (${stateOfficialSources.length})</h2>
             <ul class="space-y-3 text-sm">
               ${stateOfficialSources
+                .filter((src) => src.state)
                 .map((src) => {
-                  const slug = getOfficialSourceSlug(src);
-                  return `<li><a href="/official-sources/${escapeHtml(slug)}" class="font-bold text-blue-800 underline">${escapeHtml(src.name)}</a> — <span>${escapeHtml(src.authority)} · ${escapeHtml(src.description)}</span></li>`;
+                  const stSlug = src.state!.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                  return `<li><a href="/opportunities/state/${escapeHtml(stSlug)}" class="font-bold text-blue-800 underline">${escapeHtml(src.state!)} — ${escapeHtml(src.name)}</a> · <a href="${escapeHtml(src.officialUrl)}" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline font-semibold">Official Portal</a> — <span>${escapeHtml(src.authority)} · ${escapeHtml(src.description)}</span></li>`;
                 })
                 .join('\n              ')}
             </ul>
@@ -761,6 +772,10 @@ function runPrerender(): void {
       routePath: '/about',
       title: 'About SarkarSaathi.org — Editorial Methodology & 4-Stage Verification | SarkarSaathi',
       description: 'Learn about SarkarSaathi.org, our independent civic research mission, and our 4-stage verification workflow for Indian government schemes.',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'About Us', path: '/about' },
+      ],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-sm space-y-6">
           <div class="inline-block bg-blue-50 text-blue-800 text-xs font-bold px-3 py-1 rounded-full uppercase">Independent Civic Research Platform</div>
@@ -801,6 +816,10 @@ function runPrerender(): void {
       routePath: '/contact',
       title: 'Contact Us & Citizen Grievance / Data Correction Desk | SarkarSaathi',
       description: 'Contact the SarkarSaathi editorial and compliance team to report broken .gov.in links, request scheme updates, or submit general inquiries.',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Contact Desk', path: '/contact' },
+      ],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-sm space-y-6">
           <div class="inline-block bg-blue-50 text-blue-800 text-xs font-bold px-3 py-1 rounded-full uppercase">Editorial Desk &amp; Citizen Feedback</div>
@@ -845,6 +864,10 @@ function runPrerender(): void {
       routePath: '/privacy-policy',
       title: 'Privacy Policy, DPDP Act 2023 Compliance & Google AdSense Cookie Disclosure | SarkarSaathi',
       description: 'Official Privacy Policy for SarkarSaathi.org including Google AdSense DoubleClick DART cookie disclosures, opt-out controls, and DPDP Act 2023 compliance.',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Privacy Policy', path: '/privacy-policy' },
+      ],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-sm space-y-6 text-gray-700 text-sm leading-relaxed">
           <div class="inline-block bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full uppercase">Privacy, Cookie &amp; Data Protection Policy</div>
@@ -880,6 +903,10 @@ function runPrerender(): void {
       routePath: '/disclaimer',
       title: 'Official Non-Affiliation & Financial Information Disclaimer | SarkarSaathi',
       description: 'SarkarSaathi.org is an independent information platform and is not affiliated with any government ministry. Read our complete statutory disclaimer.',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Disclaimer', path: '/disclaimer' },
+      ],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-sm space-y-6 text-gray-700 text-sm leading-relaxed">
           <div class="inline-block bg-amber-50 text-amber-800 text-xs font-bold px-3 py-1 rounded-full uppercase">Statutory &amp; Non-Affiliation Notice</div>
@@ -903,6 +930,10 @@ function runPrerender(): void {
       routePath: '/terms',
       title: 'Terms of Use & Platform Conditions | SarkarSaathi',
       description: 'Terms and conditions governing the use of SarkarSaathi.org directories, calculators, and research archives.',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Terms of Use', path: '/terms' },
+      ],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-sm space-y-6 text-gray-700 text-sm leading-relaxed">
           <div class="inline-block bg-slate-100 text-slate-800 text-xs font-bold px-3 py-1 rounded-full uppercase">Platform Terms &amp; Conditions</div>
@@ -1762,7 +1793,7 @@ function runPrerender(): void {
     generatedCount++;
   }
 
-  // 7. State & Sector Landing Pages (STRICTLY Curated Indexable Opportunities + Verified Subsidies — ZERO synthetic boilerplate templates!)
+  // 7. State & Sector Landing Pages (STRICTLY Curated Indexable Opportunities + State-First Verified Subsidies & Tenders — ZERO synthetic boilerplate templates!)
 
   for (const st of stateOfficialSources) {
     if (!st.state) continue;
@@ -1770,38 +1801,68 @@ function runPrerender(): void {
     if (!stateSlug) continue;
     const stateLower = st.state.toLowerCase();
 
-    const stateCuratedOpps = curatedOpportunities.filter((o) => {
-      const oState = String(o.state || o.location || 'All India').toLowerCase();
+    const exactStateOpps = curatedOpportunities.filter((o) => {
+      const oState = `${o.state || ''} ${o.location || ''}`.toLowerCase();
+      return oState.includes(stateLower);
+    });
+    const panIndiaOpps = curatedOpportunities.filter((o) => {
+      if (exactStateOpps.includes(o)) return false;
+      const oState = String(o.state || o.location || 'Pan-India').toLowerCase();
       return (
-        oState.includes(stateLower) ||
-        oState.includes('all india') ||
+        oState.includes('pan-india') ||
         oState.includes('pan india') ||
+        oState.includes('all india') ||
         oState === 'india' ||
         oState === 'central'
       );
-    }).slice(0, 12);
+    });
+    const stateCuratedOpps = [...exactStateOpps, ...panIndiaOpps].slice(0, 14);
 
-    const stateSubsidies = publishedSubsidies.filter((sub) => {
+    const exactStateSubsidies = publishedSubsidies.filter((sub) =>
+      String(sub.state || '').toLowerCase().includes(stateLower)
+    );
+    const centralSubsidies = publishedSubsidies.filter((sub) => {
+      if (exactStateSubsidies.includes(sub)) return false;
       const subState = String(sub.state || 'All India').toLowerCase();
-      return subState.includes(stateLower) || subState === 'all india' || subState === 'central';
-    }).slice(0, 12);
+      return subState === 'all india' || subState === 'central' || subState === 'pan-india';
+    });
+    const stateSubsidies = [...exactStateSubsidies, ...centralSubsidies].slice(0, 12);
+
+    const stateTenders = tenders
+      .filter((t) => `${t.state || ''} ${t.location || ''}`.toLowerCase().includes(stateLower))
+      .slice(0, 6);
+
+    const stateGuides = pickRelatedGuides(`${st.state} ${st.description || ''} ${(st.services || []).join(' ')} msme solar subsidy`, 2);
 
     const oppListHtml = stateCuratedOpps.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Verified National &amp; Regional Grants Applicable in ${escapeHtml(st.state)} (${stateCuratedOpps.length})</h2><ul class="space-y-3">${stateCuratedOpps.map(o => `<li><a href="/opportunities/${escapeHtml(o.slug || o.id)}" class="font-bold text-blue-800 underline">${escapeHtml(o.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(o.authority || 'Government of India')} (${escapeHtml(o.fundingAmount || o.sector || 'National Program')})</span></li>`).join('\n')}</ul></section>`
+      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Verified ${exactStateOpps.length > 0 ? `${escapeHtml(st.state)} &amp; ` : ''}National Innovation Grants Applicable in ${escapeHtml(st.state)} (${stateCuratedOpps.length})</h2><ul class="space-y-3">${stateCuratedOpps.map(o => `<li><a href="/opportunities/${escapeHtml(o.slug || o.id)}" class="font-bold text-blue-800 underline">${escapeHtml(o.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(o.authority || 'Government of India')} · ${escapeHtml(o.state || 'Pan-India')} (${escapeHtml(o.fundingAmount || o.sector || 'National Program')})</span></li>`).join('\n')}</ul></section>`
       : '';
 
     const subsidyListHtml = stateSubsidies.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Verified Government Subsidies Open to Citizens in ${escapeHtml(st.state)}</h2><ul class="space-y-2.5">${stateSubsidies.map(sub => `<li><a href="/subsidies/${escapeHtml(sub.slug)}" class="font-bold text-emerald-800 underline">${escapeHtml(sub.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(sub.maximumBenefit || sub.subsidyAmount || sub.category)} (${escapeHtml(sub.state || 'All India')})</span></li>`).join('\n')}</ul></section>`
+      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">${exactStateSubsidies.length > 0 ? `${escapeHtml(st.state)} State &amp; ` : 'Verified Central '}Government Subsidies Open in ${escapeHtml(st.state)} (${stateSubsidies.length})</h2><ul class="space-y-2.5">${stateSubsidies.map(sub => `<li><a href="/subsidies/${escapeHtml(sub.slug)}" class="font-bold text-emerald-800 underline">${escapeHtml(sub.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(sub.maximumBenefit || sub.subsidyAmount || sub.category)} (${escapeHtml(sub.state || 'Central / All India')})</span></li>`).join('\n')}</ul></section>`
+      : '';
+
+    const tenderListHtml = stateTenders.length > 0
+      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Active Public &amp; PSU Tenders in ${escapeHtml(st.state)} (${stateTenders.length})</h2><ul class="space-y-2.5">${stateTenders.map(t => `<li><a href="/tenders/${escapeHtml(t.slug || t.id)}" class="font-bold text-indigo-800 underline">${escapeHtml(t.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(t.authority || 'Government Department')} · ${escapeHtml(String((t as any).tenderValue || (t as any).estimatedValue || 'Open Bid'))}</span></li>`).join('\n')}</ul></section>`
       : '';
 
     const servicesHtml = st.services && st.services.length > 0
-      ? `<section class="mt-4"><h2 class="text-base font-bold text-gray-900 mb-2">Verified Digital Citizen &amp; Business Services in ${escapeHtml(st.state)}</h2><ul class="list-disc pl-5 text-sm text-gray-700 space-y-1">${st.services.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul></section>`
+      ? `<section class="mt-4"><h2 class="text-base font-bold text-gray-900 mb-2">Verified Digital Citizen &amp; Business Services on ${escapeHtml(st.name)}</h2><ul class="list-disc pl-5 text-sm text-gray-700 space-y-1.5">${st.services.map(s => `<li><strong>${escapeHtml(s)}</strong> — Accessible directly via ${escapeHtml(st.state!)}'s authenticated <a href="${escapeHtml(st.officialUrl || '')}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline">${escapeHtml(st.name)}</a> portal or authorized state Common Service Centres (CSCs).</li>`).join('')}</ul></section>`
       : '';
+
+    const stateGuideHtml = renderRelatedLinksSection(
+      `Recommended Handbooks for Citizens & MSMEs in ${st.state}`,
+      stateGuides.map((g) => ({
+        href: `/guides/${g.slug}`,
+        label: g.title,
+        meta: `${g.readTimeMinutes} min read`,
+      }))
+    );
 
     writeRouteHtml(templateHtml, {
       routePath: `/opportunities/state/${stateSlug}`,
       title: `${st.state} Government Opportunities, Verified Subsidies & Official Portal | SarkarSaathi`,
-      description: `Explore verified ${st.state} citizen portal services, Central & State government subsidies, startup grants, and innovation fellowships applicable to residents and MSMEs in ${st.state}.`,
+      description: `Explore verified ${st.state} citizen portal services (${st.name}), ${exactStateSubsidies.length > 0 ? `${st.state} state & ` : ''}Central subsidies, startup grants, and public programs in ${st.state}.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Opportunities', path: '/opportunities' },
@@ -1809,13 +1870,26 @@ function runPrerender(): void {
       ],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 space-y-5">
-          <div class="text-xs font-semibold text-emerald-700 uppercase">Verified State Governance Directory · ${escapeHtml(st.type || 'State')}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(st.state)} Government Subsidies, Innovation Grants &amp; Official Portal</h1>
-          <p class="text-gray-700 leading-relaxed">${escapeHtml(st.description || '')} Residents, farmers, students, and Udyam-registered MSMEs in ${escapeHtml(st.state)} can apply directly through the authenticated state portal alongside pan-India Central Ministry schemes listed below.</p>
-          <p class="text-sm bg-blue-50 p-4 rounded-xl border border-blue-200">Official State Portal: <a href="${escapeHtml(st.officialUrl || '')}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(st.name)} (.gov.in)</a></p>
+          <div class="text-xs font-semibold text-emerald-700 uppercase">Verified State Governance Directory · ${escapeHtml(st.type || 'State')} · ${escapeHtml(st.authority)}</div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(st.state)} Government Subsidies, Innovation Grants &amp; Official Portal (${escapeHtml(st.name)})</h1>
+          <p class="text-gray-700 leading-relaxed">${escapeHtml(st.description || '')} Citizens, farmers, students, and Udyam-registered MSMEs residing or operating in ${escapeHtml(st.state)} can use this verified state directory to access authenticated ${escapeHtml(st.type === 'UT' ? 'Union Territory' : 'State')} e-Governance workflows alongside Central Ministry welfare and startup grants.</p>
+          <div class="text-sm bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-1">
+            <div><span class="font-bold text-blue-900">Official ${escapeHtml(st.state)} Portal: </span><a href="${escapeHtml(st.officialUrl || '')}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(st.name)} (.gov.in)</a></div>
+            <div class="text-xs text-blue-900">Nodal Authority: ${escapeHtml(st.authority)} · Always confirm <code>https://</code> government domain ownership before uploading Aadhaar, land records, or Udyam certificates.</div>
+          </div>
           ${servicesHtml}
           ${subsidyListHtml}
+          ${tenderListHtml}
           ${oppListHtml}
+          <section class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-sm">
+            <h2 class="font-bold text-base text-gray-900">How Residents &amp; MSMEs in ${escapeHtml(st.state)} Prepare for DBT &amp; Portal Applications</h2>
+            <ol class="list-decimal pl-5 space-y-1 text-gray-700">
+              <li>Verify NPCI Aadhaar-seeding status on your primary bank account so Direct Benefit Transfers from ${escapeHtml(st.state)} welfare departments and Central Ministries clear without PFMS rejection.</li>
+              <li>Keep digital copies of domicile/residence proof in ${escapeHtml(st.state)}, Aadhaar-linked mobile OTP access, and Udyam Registration certificates ready before initiating workflows on ${escapeHtml(st.name)}.</li>
+              <li>Use our <a href="/tools" class="text-blue-700 underline font-semibold">PM Surya Ghar, PMEGP &amp; 54EC Calculators</a> to verify subsidy percentages and tax treatment prior to submitting applications.</li>
+            </ol>
+          </section>
+          ${stateGuideHtml}
           <div class="pt-4 border-t border-gray-100 mt-6 flex flex-wrap gap-4 text-sm font-medium">
             <a href="/opportunities" class="text-blue-700 underline">← Curated National Grants</a>
             <a href="/subsidies" class="text-blue-700 underline">All Verified Subsidies</a>
@@ -2037,6 +2111,28 @@ function runPrerender(): void {
     });
     generatedCount++;
   }
+
+  // 9. Pre-render clean noindex, follow shell for retired bulk synthetic opportunity URLs (served via HTTP 200 rewrite in vercel.json)
+  writeRouteHtml(templateHtml, {
+    routePath: '/legacy-archive',
+    omitCanonical: true,
+    noIndex: true,
+    title: 'Archived Regional & Infrastructure Record | SarkarSaathi',
+    description: 'Archived programmatic infrastructure record. Explore active verified Central & State subsidies, curated national grants, and editorial handbooks on SarkarSaathi.',
+    bodyHtml: `
+      <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
+        <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Archived Project Directory Record</div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Archived Infrastructure &amp; Regional Investment Record</h1>
+        <p class="text-gray-700 leading-relaxed">This legacy regional project entry has been archived from public search indexing in favour of curated national innovation grants, verified Central &amp; State subsidies, and state governance directories.</p>
+        <div class="pt-4 border-t border-gray-200 flex flex-wrap gap-4 text-sm font-medium">
+          <a href="/opportunities" class="text-blue-700 underline font-bold">Browse All Curated National Grants →</a>
+          <a href="/subsidies" class="text-blue-700 underline font-bold">Verified Government Subsidies</a>
+          <a href="/guides" class="text-blue-700 underline font-bold">In-Depth Editorial Handbooks</a>
+          <a href="/official-sources" class="text-blue-700 underline font-bold">Official .gov.in Portals Directory</a>
+        </div>
+      </article>`,
+  });
+  generatedCount++;
 
   console.log(`[Prerender-Static-SEO] Generated ${generatedCount} static HTML pages with unique <title>, canonical, JSON-LD, and semantic body in dist/.`);
 }

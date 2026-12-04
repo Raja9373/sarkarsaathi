@@ -78,16 +78,27 @@ export class CatalogQueryManager {
         return filterTokens.length > 0 && filterTokens.every(t => targetText.includes(t));
       });
 
-      // Prevent Soft 404s: If state-specific matches are sparse (< 4), append central/pan-India opportunities open to applicants in this state
-      if (stateMatches.length < 4) {
-        const stateIds = new Set(stateMatches.map(i => i.id));
+      // Prioritize genuine state-named opportunities ahead of Pan-India listings mentioning multiple cities,
+      // and append Pan-India central grants whenever fewer than 15 items match so every State/UT displays a full directory.
+      const exactStateMatches = stateMatches.filter(i => {
+        const sNorm = (i.state || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return sNorm === fNorm;
+      });
+      const regionalStateMatches = stateMatches.filter(i => {
+        const sNorm = (i.state || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return sNorm !== fNorm;
+      });
+      const orderedStateMatches = [...exactStateMatches, ...regionalStateMatches];
+
+      if (orderedStateMatches.length < 15) {
+        const stateIds = new Set(orderedStateMatches.map(i => i.id));
         const panIndiaMatches = filtered.filter(i => 
           !stateIds.has(i.id) && 
           (!i.state || i.state === 'Central' || i.state === 'All-India' || i.state === 'Pan-India' || i.authority?.toLowerCase().includes('government of india') || i.authority?.toLowerCase().includes('ministry') || i.authority?.toLowerCase().includes('department'))
         );
-        filtered = [...stateMatches, ...panIndiaMatches];
+        filtered = [...orderedStateMatches, ...panIndiaMatches];
       } else {
-        filtered = stateMatches;
+        filtered = orderedStateMatches;
       }
     }
 
