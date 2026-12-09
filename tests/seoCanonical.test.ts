@@ -1,7 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeCanonicalUrl, getInvestmentBreadcrumbSchema, getQuestionFaqSchema, injectQuestionFaqSchema } from '../src/utils/seo';
-import { investmentRepository, investmentSchemeRepository } from '../src/infrastructure/repositories/InvestmentRepository';
+import {
+  normalizeCanonicalUrl,
+  generateCleanSlug,
+  hasDynamicSearchOrFilterQuery,
+  getInvestmentBreadcrumbSchema,
+  getQuestionFaqSchema,
+  injectQuestionFaqSchema
+} from '../src/utils/seo';
+import {
+  investmentRepository,
+  investmentSchemeRepository,
+  opportunityRepository
+} from '../src/infrastructure/repositories/InvestmentRepository';
+import { subsidyRepository } from '../src/infrastructure/repositories/SubsidyRepository';
 import { questionRepository } from '../src/infrastructure/repositories/QuestionRepository';
 
 describe('SEO Canonical & Detail Page Verification Tests', () => {
@@ -110,5 +122,33 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
     assert.equal(typeof cleanup, 'function');
     assert.doesNotThrow(() => cleanup());
   });
+
+  it('9. hasDynamicSearchOrFilterQuery flags ?search=, ?q=, ?filter= and allows clean canonical URLs', () => {
+    assert.equal(hasDynamicSearchOrFilterQuery(''), false);
+    assert.equal(hasDynamicSearchOrFilterQuery('?utm_source=google'), false);
+    assert.equal(hasDynamicSearchOrFilterQuery('?search='), false);
+    assert.equal(hasDynamicSearchOrFilterQuery('?search=pm+kisan'), true);
+    assert.equal(hasDynamicSearchOrFilterQuery('?q=solar'), true);
+    assert.equal(hasDynamicSearchOrFilterQuery('?filter=msme'), true);
+  });
+
+  it('10. generateCleanSlug produces single-hyphen slugs while preserving existing --- dataset URLs', () => {
+    assert.equal(generateCleanSlug('MSME & Rural Industries'), 'msme-rural-industries');
+    assert.equal(generateCleanSlug('Road Transport & Highways (NHAI)'), 'road-transport-highways-nhai');
+
+    // Existing live triple-hyphen slugs must remain intact and resolvable
+    const legacyOpp = opportunityRepository.getBySlug('mospi-paimana-infrastructure-project-3-road-transport---highways');
+    assert.ok(legacyOpp, 'Existing --- opportunity slug must stay resolvable');
+    assert.equal(legacyOpp?.slug, 'mospi-paimana-infrastructure-project-3-road-transport---highways');
+
+    // Single-hyphen variant also resolves cleanly without 404
+    const normalizedOpp = opportunityRepository.getBySlug('mospi-paimana-infrastructure-project-3-road-transport-highways');
+    assert.equal(normalizedOpp?.id, legacyOpp?.id);
+
+    const legacySub = subsidyRepository.getBySlug('gov-subsidy-benefit-scheme-619-agriculture---farmers-welfare');
+    assert.ok(legacySub, 'Existing --- subsidy slug must stay resolvable');
+    assert.equal(legacySub?.slug, 'gov-subsidy-benefit-scheme-619-agriculture---farmers-welfare');
+  });
 });
+
 

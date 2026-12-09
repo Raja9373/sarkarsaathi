@@ -159,47 +159,59 @@ if (!fs.existsSync(DIST_DIR)) {
       : `Duplicates found: ${duplicateFaqPages.slice(0, 3).join(', ')}`
   );
 
-  // Check legacy GSC URL has noindex, follow
-  const legacySlugsToCheck = [
-    'haryana-industrial-investment-project-79',
-    'union-territory-investment-project-18',
-    'state-energy-infrastructure-project-85',
+  // Check all pre-rendered public canonical HTML pages in dist/ render index, follow (zero unintended noindex)
+  const samplePublicPagesToCheck = [
+    'opportunities/haryana-industrial-investment-project-79',
+    'opportunities/union-territory-investment-project-18',
+    'opportunities/state-energy-infrastructure-project-85',
+    'investments/54ec-capital-gain-bonds',
+    'investments/rites-corporate-debt',
+    'investments/andhra-pradesh-state-development-loan',
+    'official-sources/west-bengal-portal',
+    'subsidies/pm-kisan-samman-nidhi',
   ];
-  const legacyPass = legacySlugsToCheck.every((s) => {
-    const f = path.join(DIST_DIR, 'opportunities', s, 'index.html');
-    return fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('content="noindex, follow"');
+  const publicNoindexLeaks = samplePublicPagesToCheck.filter((rel) => {
+    const f = path.join(DIST_DIR, rel, 'index.html');
+    if (!fs.existsSync(f)) return true;
+    const html = fs.readFileSync(f, 'utf8');
+    return !html.includes('content="index, follow') || html.includes('content="noindex');
   });
   check(
-    'Legacy Bulk URL Noindex Safeguard',
-    legacyPass,
-    legacyPass
-      ? `All ${legacySlugsToCheck.length} GSC-flagged opportunity URLs emit static HTML with <meta name="robots" content="noindex, follow">`
-      : 'One or more legacy GSC URLs missing static HTML or noindex, follow'
+    'Zero Unintended Noindex Meta Tags on Public Canonical Routes',
+    publicNoindexLeaks.length === 0,
+    publicNoindexLeaks.length === 0
+      ? `All ${samplePublicPagesToCheck.length} sampled public routes emit <meta name="robots" content="index, follow...">`
+      : `Unexpected noindex or missing HTML: ${publicNoindexLeaks.join(', ')}`
   );
 
-  // Check Vercel 301 redirects for legacy 404 & .html paths + sitemap X-Robots-Tag
+  // Check Vercel 301 redirects for legacy 404, alias & .html paths + ZERO X-Robots-Tag noindex headers
   const vercelCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const redirectSources = (vercelCfg.redirects || []).map((r: any) => r.source);
   const redirectsOk =
     redirectSources.includes('/investment-schemes/pli-food-processing') &&
     redirectSources.includes('/dadra-nagar-haveli-daman-diu/:service*') &&
     redirectSources.includes('/karnataka/:service*') &&
+    redirectSources.includes('/calculators') &&
+    redirectSources.includes('/complaints') &&
+    redirectSources.includes('/state/:state') &&
     redirectSources.includes('/disclaimer.html') &&
     redirectSources.includes('/privacy-policy.html');
   check(
-    'GSC 404 & Legacy .html 301 Redirects Configured',
+    'GSC 404 & Legacy Alias 301 Redirects Configured',
     redirectsOk,
-    '301 permanent redirects active in vercel.json for pli-food-processing, legacy state URLs, and .html compliance paths'
+    '301 permanent redirects active in vercel.json for pli-food-processing, legacy state/service URLs, /calculators, /complaints, /state/:state, and .html compliance paths'
   );
 
-  const sitemapHeaderRule = (vercelCfg.headers || []).find((h: any) => String(h.source || '').includes('sitemap'));
-  const hasSitemapNoindexHeader = Boolean(
-    sitemapHeaderRule?.headers?.some((kv: any) => kv.key === 'X-Robots-Tag' && String(kv.value).includes('noindex'))
+  const noindexHeaderRules = (vercelCfg.headers || []).filter((h: any) =>
+    Array.isArray(h.headers) &&
+    h.headers.some((kv: any) => kv.key === 'X-Robots-Tag' && String(kv.value).toLowerCase().includes('noindex'))
   );
   check(
-    'Sitemap X-Robots-Tag Noindex Header',
-    hasSitemapNoindexHeader,
-    'vercel.json sets X-Robots-Tag: noindex, follow on XML sitemaps to prevent GSC Crawled-not-indexed noise'
+    'Zero X-Robots-Tag Noindex HTTP Headers in vercel.json',
+    noindexHeaderRules.length === 0,
+    noindexHeaderRules.length === 0
+      ? '0 X-Robots-Tag: noindex headers present in vercel.json'
+      : `Found unintended X-Robots-Tag noindex headers on: ${noindexHeaderRules.map((h: any) => h.source).join(', ')}`
   );
 
   // Check thin-content prevention on all key hub static HTML files & sector parity
@@ -311,7 +323,7 @@ if (!fs.existsSync(DIST_DIR)) {
       : `Synthetic links leaked in: ${syntheticLeaks.join(', ')}`
   );
 
-  // Zero broken/noindexed links & zero noIndex AdSense script leaks
+  // Zero broken links & zero unintended noindex across ALL pre-rendered sitemap pages
   const compHtml = fs.readFileSync(path.join(DIST_DIR, 'comparisons', 'index.html'), 'utf8');
   const brokenCompLinks = [
     '/investment-schemes/public-provident-fund-ppf',
@@ -319,25 +331,19 @@ if (!fs.existsSync(DIST_DIR)) {
     '/investment-schemes/senior-citizens-savings-scheme-scss',
     '/investments/rec-54ec-capital-gain-bonds',
     '/investments/rbi-floating-rate-savings-bonds"',
-    '/investments/sovereign-gold-bond-scheme"',
   ].filter((bad) => compHtml.includes(bad));
-  const legacyNoIndexHtml = fs.readFileSync(
-    path.join(DIST_DIR, 'opportunities', 'haryana-industrial-investment-project-79', 'index.html'),
-    'utf8'
-  );
-  const legacyArchivePath = path.join(DIST_DIR, 'legacy-archive', 'index.html');
-  const legacyArchiveHtml = fs.existsSync(legacyArchivePath) ? fs.readFileSync(legacyArchivePath, 'utf8') : '';
-  const noIndexStrippedAdsense =
-    !legacyNoIndexHtml.includes('adsbygoogle.js') &&
-    Boolean(legacyArchiveHtml) &&
-    legacyArchiveHtml.includes('content="noindex, follow"') &&
-    !legacyArchiveHtml.includes('adsbygoogle.js');
+  const legacyArchiveExists = fs.existsSync(path.join(DIST_DIR, 'legacy-archive', 'index.html'));
   const rootHasAdsenseMeta = rootHtml.includes('name="google-adsense-account" content="ca-pub-9048615701580913"');
   const rootHasSitemapAnchor = rootHtml.includes('href="/sitemap.xml"');
+  const noindexSitemapPages = sitemapUrls.filter((u) => {
+    const p = new URL(u).pathname.replace(/^\/+|\/+$/g, '');
+    const f = p ? path.join(DIST_DIR, p, 'index.html') : path.join(DIST_DIR, 'index.html');
+    return fs.existsSync(f) && /content="[^"]*noindex/i.test(fs.readFileSync(f, 'utf8'));
+  });
   check(
-    'AdSense Policy Hygiene & Clean Crawl Links (Zero Noindex Script Leaks, No /sitemap.xml Anchor)',
-    brokenCompLinks.length === 0 && noIndexStrippedAdsense && rootHasAdsenseMeta && !rootHasSitemapAnchor,
-    `Broken links: ${brokenCompLinks.length}; AdSense stripped on noindex & legacy-archive: ${noIndexStrippedAdsense}; Root meta active: ${rootHasAdsenseMeta}; Footer sitemap anchor absent: ${!rootHasSitemapAnchor}`
+    'Clean Crawl Links & Zero Noindex Leaks Across All Sitemap HTML Pages',
+    brokenCompLinks.length === 0 && !legacyArchiveExists && rootHasAdsenseMeta && !rootHasSitemapAnchor && noindexSitemapPages.length === 0,
+    `Broken links: ${brokenCompLinks.length}; Noindex sitemap pages: ${noindexSitemapPages.length}; /legacy-archive absent: ${!legacyArchiveExists}; Root AdSense meta active: ${rootHasAdsenseMeta}; Footer sitemap anchor absent: ${!rootHasSitemapAnchor}`
   );
 
   // Vercel SPA Rewrite & GSC 404/Redirect Hygiene Audit
@@ -346,13 +352,14 @@ if (!fs.existsSync(DIST_DIR)) {
     !vercelCfg.cleanUrls ||
     rewrites.every((rw: any) => rw.destination !== '/index.html');
   const hasSpaFallback = rewrites.some((rw: any) => rw.destination === '/');
+  const hasArchiveRewrite = rewrites.some((rw: any) => rw.destination === '/legacy-archive');
   check(
-    'Vercel cleanUrls + SPA Rewrite Compatibility (Zero NOT_FOUND 404 Bug)',
-    cleanUrlsRewriteSafe && hasSpaFallback,
-    `cleanUrls=${Boolean(vercelCfg.cleanUrls)}; rewrite destination='/' active: ${hasSpaFallback}; forbidden '/index.html' destination absent: ${cleanUrlsRewriteSafe}`
+    'Vercel cleanUrls + SPA Rewrite Compatibility (Zero NOT_FOUND 404 or Legacy-Archive Rewrite)',
+    cleanUrlsRewriteSafe && hasSpaFallback && !hasArchiveRewrite,
+    `cleanUrls=${Boolean(vercelCfg.cleanUrls)}; rewrite destination='/' active: ${hasSpaFallback}; /legacy-archive rewrite absent: ${!hasArchiveRewrite}`
   );
 
-  // Compile vercel.json redirect & rewrite patterns into regex matchers
+  // Compile vercel.json redirect & header patterns into regex matchers
   const compileVercelPattern = (source: string): RegExp => {
     const regexStr = source
       .replace(/:([a-zA-Z0-9_]+)\(([^)]+)\)/g, '($2)')
@@ -366,17 +373,10 @@ if (!fs.existsSync(DIST_DIR)) {
     permanent: Boolean(r.permanent),
     regex: compileVercelPattern(String(r.source)),
   }));
-  const compiledArchiveRewrites = rewrites
-    .filter((rw: any) => rw.destination === '/legacy-archive')
-    .map((rw: any) => ({
-      source: String(rw.source),
-      destination: String(rw.destination),
-      regex: compileVercelPattern(String(rw.source)),
-    }));
   const compiledNoindexHeaders = (vercelCfg.headers || [])
     .filter((h: any) =>
       Array.isArray(h.headers) &&
-      h.headers.some((kv: any) => kv.key === 'X-Robots-Tag' && String(kv.value).includes('noindex'))
+      h.headers.some((kv: any) => kv.key === 'X-Robots-Tag' && String(kv.value).toLowerCase().includes('noindex'))
     )
     .map((h: any) => compileVercelPattern(String(h.source)));
 
@@ -386,6 +386,8 @@ if (!fs.existsSync(DIST_DIR)) {
     '/investment-schemes/pli-food-processing',
     '/karnataka/aadhaar-update',
     '/dadra-nagar-haveli-daman-diu/land-jamabandi-records',
+    '/calculators',
+    '/complaints',
     '/disclaimer.html',
   ];
   const brokenLegacyAlias: string[] = [];
@@ -404,9 +406,8 @@ if (!fs.existsSync(DIST_DIR)) {
     }
   }
 
-  // Synthetic bulk opportunity URLs (including pharma-infrastructure-project-19 & 10 GSC bulk slugs)
-  // MUST NOT 301/308 redirect (eliminates GSC "Page with redirect"), and MUST rewrite to /legacy-archive + X-Robots-Tag: noindex, follow
-  const bulkGscUrls = [
+  // Verify opportunity URLs are NEVER 308-redirected or X-Robots-Tag noindexed
+  const sampleOppUrls = [
     '/opportunities/pharma-infrastructure-project-19',
     '/opportunities/mospi-paimana-infrastructure-project-1553-coal',
     '/opportunities/bihar-industrial-investment-project-75',
@@ -419,37 +420,33 @@ if (!fs.existsSync(DIST_DIR)) {
     '/opportunities/union-territory-investment-project-18',
     '/opportunities/state-energy-infrastructure-project-85',
   ];
-  const bulkArchiveFailures: string[] = [];
-  for (const bp of bulkGscUrls) {
+  const oppHeaderOrRedirectFailures: string[] = [];
+  for (const bp of sampleOppUrls) {
     if (compiledRedirects.some((r: any) => r.regex.test(bp))) {
-      bulkArchiveFailures.push(`${bp} (still 308-redirected)`);
+      oppHeaderOrRedirectFailures.push(`${bp} (unintended redirect)`);
     }
-    if (!compiledArchiveRewrites.some((r: any) => r.regex.test(bp))) {
-      bulkArchiveFailures.push(`${bp} (missing /legacy-archive rewrite)`);
-    }
-    if (!compiledNoindexHeaders.some((rx: RegExp) => rx.test(bp))) {
-      bulkArchiveFailures.push(`${bp} (missing X-Robots-Tag: noindex header)`);
+    if (compiledNoindexHeaders.some((rx: RegExp) => rx.test(bp))) {
+      oppHeaderOrRedirectFailures.push(`${bp} (unintended X-Robots-Tag: noindex)`);
     }
   }
   check(
-    'GSC 404 Aliases Redirected & Bulk Project URLs Quarantined via Noindex /legacy-archive Rewrite (Zero Page-with-Redirect Flood)',
-    brokenLegacyAlias.length === 0 && bulkArchiveFailures.length === 0,
-    brokenLegacyAlias.length === 0 && bulkArchiveFailures.length === 0
-      ? `${legacyAliasRedirectUrls.length} legacy aliases redirect cleanly; all ${bulkGscUrls.length} bulk project URLs serve HTTP 200 noindex /legacy-archive`
-      : `Aliases: ${brokenLegacyAlias.join(', ')} | Bulk: ${bulkArchiveFailures.join(', ')}`
+    'Legacy Aliases Redirect Cleanly & Opportunity URLs Never Emit Redirect or X-Robots-Tag Noindex',
+    brokenLegacyAlias.length === 0 && oppHeaderOrRedirectFailures.length === 0,
+    brokenLegacyAlias.length === 0 && oppHeaderOrRedirectFailures.length === 0
+      ? `${legacyAliasRedirectUrls.length} legacy aliases redirect cleanly; all ${sampleOppUrls.length} sampled opportunity URLs serve HTTP 200 indexable`
+      : `Aliases: ${brokenLegacyAlias.join(', ')} | Opps: ${oppHeaderOrRedirectFailures.join(', ')}`
   );
 
-  // Verify ZERO of the 62 curated indexable opportunities are caught by any redirect, rewrite, or noindex header rule
+  // Verify ZERO of the 62 curated indexable opportunities are caught by any redirect or noindex header rule
   const curatedCollisions = curatedOppUrls.filter((ou) => {
     const p = new URL(ou).pathname;
     return (
       compiledRedirects.some((r: any) => r.regex.test(p)) ||
-      compiledArchiveRewrites.some((r: any) => r.regex.test(p)) ||
       compiledNoindexHeaders.some((rx: RegExp) => rx.test(p))
     );
   });
   check(
-    'Zero Redirect, Archive-Rewrite, or Noindex Collisions on All 62 Curated Indexable Opportunities',
+    'Zero Redirect or Noindex Collisions on All 62 Curated Indexable Opportunities',
     curatedCollisions.length === 0,
     curatedCollisions.length === 0
       ? `0 / ${curatedOppUrls.length} curated opportunities redirected or noindexed (100% preserved at HTTP 200 indexable)`
@@ -526,36 +523,41 @@ if (!fs.existsSync(DIST_DIR)) {
       : `Weak internal links: ${weakCrossLinks.join('; ')}`
   );
 
-  // AdSense Quality Gate: Verify thin programmatic stubs & duplicate state portals are excluded from sitemap, noindexed, and stripped of adsbygoogle.js
-  const prunedStubPaths = [
+  // Verify all Investments & Official Sources are indexed in sitemap.xml with index, follow and self-referencing canonicals
+  const restoredPublicPaths = [
     'investments/rites-corporate-debt',
     'investments/andhra-pradesh-state-development-loan',
     'investments/consumption-fmcg-thematic-fund',
     'investments/54ec-capital-gains-bonds',
     'official-sources/west-bengal-portal',
   ];
-  const stubFailures: string[] = [];
-  for (const stub of prunedStubPaths) {
-    if (sitemapUrls.includes(`https://sarkarsaathi.org/${stub}`)) {
-      stubFailures.push(`${stub} still in sitemap.xml`);
+  const indexabilityFailures: string[] = [];
+  for (const pubPath of restoredPublicPaths) {
+    if (!sitemapUrls.includes(`https://sarkarsaathi.org/${pubPath}`)) {
+      indexabilityFailures.push(`${pubPath} missing from sitemap.xml`);
     }
-    const stubHtmlPath = path.join(DIST_DIR, stub, 'index.html');
-    if (fs.existsSync(stubHtmlPath)) {
-      const stubHtml = fs.readFileSync(stubHtmlPath, 'utf8');
-      if (!stubHtml.includes('content="noindex, follow"')) {
-        stubFailures.push(`${stub} missing noindex, follow`);
+    const pubHtmlPath = path.join(DIST_DIR, pubPath, 'index.html');
+    if (!fs.existsSync(pubHtmlPath)) {
+      indexabilityFailures.push(`${pubPath} missing static HTML`);
+    } else {
+      const pubHtml = fs.readFileSync(pubHtmlPath, 'utf8');
+      if (pubHtml.includes('content="noindex')) {
+        indexabilityFailures.push(`${pubPath} still has noindex`);
       }
-      if (stubHtml.includes('adsbygoogle.js')) {
-        stubFailures.push(`${stub} still loads adsbygoogle.js`);
+      if (!pubHtml.includes('content="index, follow')) {
+        indexabilityFailures.push(`${pubPath} missing index, follow`);
+      }
+      if (!pubHtml.includes(`rel="canonical" href="https://sarkarsaathi.org/${pubPath}"`)) {
+        indexabilityFailures.push(`${pubPath} missing exact self-referencing canonical`);
       }
     }
   }
   check(
-    'AdSense Thin-Stub Quarantine (Excluded from Sitemap, Noindexed & AdSense Stripped)',
-    stubFailures.length === 0 && guideUrls.length >= 18,
-    stubFailures.length === 0 && guideUrls.length >= 18
-      ? `All ${prunedStubPaths.length} sampled thin/duplicate stubs cleanly quarantined (noindex + zero AdSense script) & ${guideUrls.length} original editorial handbooks published`
-      : `Issues: ${stubFailures.join('; ')} | guides=${guideUrls.length}`
+    'Full Public Canonical Indexability (Investments, Official Sources & Editorial Handbooks)',
+    indexabilityFailures.length === 0 && guideUrls.length >= 18,
+    indexabilityFailures.length === 0 && guideUrls.length >= 18
+      ? `All ${restoredPublicPaths.length} sampled previously-noindexed investment/portal pages now render index, follow + canonical + sitemap entry & ${guideUrls.length} editorial handbooks published`
+      : `Issues: ${indexabilityFailures.join('; ')} | guides=${guideUrls.length}`
   );
 }
 

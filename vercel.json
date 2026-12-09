@@ -13,6 +13,21 @@
       "permanent": true
     },
     {
+      "source": "/calculators",
+      "destination": "/tools",
+      "permanent": true
+    },
+    {
+      "source": "/complaints",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/state/:state",
+      "destination": "/opportunities/state/:state",
+      "permanent": true
+    },
+    {
       "source": "/disclaimer.html",
       "destination": "/disclaimer",
       "permanent": true
@@ -255,32 +270,7 @@
       "source": "/sitemap(.*)\\.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" },
-        { "key": "X-Robots-Tag", "value": "noindex, follow" }
-      ]
-    },
-    {
-      "source": "/opportunities/:slug(.*-project-.*)",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, follow" }
-      ]
-    },
-    {
-      "source": "/opportunities/:slug(.*-opportunity-.*)",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, follow" }
-      ]
-    },
-    {
-      "source": "/opportunities/:slug(pm-mitra-textile-park-.*)",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, follow" }
-      ]
-    },
-    {
-      "source": "/legacy-archive",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, follow" }
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
@@ -307,18 +297,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/opportunities/:slug(.*-project-.*)",
-      "destination": "/legacy-archive"
-    },
-    {
-      "source": "/opportunities/:slug(.*-opportunity-.*)",
-      "destination": "/legacy-archive"
-    },
-    {
-      "source": "/opportunities/:slug(pm-mitra-textile-park-.*)",
-      "destination": "/legacy-archive"
-    },
     {
       "source": "/((?!api/|assets/|og/|.*\\..*).*)",
       "destination": "/"

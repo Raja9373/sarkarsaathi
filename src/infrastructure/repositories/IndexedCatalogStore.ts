@@ -98,6 +98,7 @@ export class IndexedCatalogStore<T extends BaseEntity> {
   private items: T[] = [];
   private idMap: Map<string, T> = new Map();
   private slugMap: Map<string, T> = new Map();
+  private normalizedSlugMap: Map<string, T> = new Map();
   private indexEntries: CatalogIndexEntry[] = [];
   
   // Facet sets
@@ -122,6 +123,10 @@ export class IndexedCatalogStore<T extends BaseEntity> {
     this.idMap.set(item.id, item);
     if (item.slug) {
       this.slugMap.set(item.slug, item);
+      const collapsed = item.slug.toLowerCase().replace(/-+/g, '-');
+      if (!this.normalizedSlugMap.has(collapsed)) {
+        this.normalizedSlugMap.set(collapsed, item);
+      }
     }
 
     const anyItem = item as any;
@@ -179,7 +184,10 @@ export class IndexedCatalogStore<T extends BaseEntity> {
   }
 
   public getBySlug(slug: string): T | undefined {
-    return this.slugMap.get(slug);
+    const exact = this.slugMap.get(slug);
+    if (exact) return exact;
+    const normalized = String(slug || '').toLowerCase().replace(/-+/g, '-');
+    return this.normalizedSlugMap.get(normalized);
   }
 
   public getTotalCount(): number {

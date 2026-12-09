@@ -17,7 +17,7 @@ import {
   stateOfficialSources,
 } from '../src/utils/officialSources';
 import { SECTOR_ROUTES } from '../src/utils/sitemapGenerator';
-import { isIndexableOpportunity, isIndexableInvestment, isIndexableOfficialSource } from '../src/utils/seoQualityGate';
+import { isIndexableOpportunity, isIndexableInvestment } from '../src/utils/seoQualityGate';
 import {
   getGovernmentServiceSchema,
   getInvestmentBreadcrumbSchema,
@@ -760,8 +760,9 @@ function runPrerender(): void {
               ${stateOfficialSources
                 .filter((src) => src.state)
                 .map((src) => {
+                  const slug = getOfficialSourceSlug(src);
                   const stSlug = src.state!.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                  return `<li><a href="/opportunities/state/${escapeHtml(stSlug)}" class="font-bold text-blue-800 underline">${escapeHtml(src.state!)} — ${escapeHtml(src.name)}</a> · <a href="${escapeHtml(src.officialUrl)}" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline font-semibold">Official Portal</a> — <span>${escapeHtml(src.authority)} · ${escapeHtml(src.description)}</span></li>`;
+                  return `<li><a href="/official-sources/${escapeHtml(slug)}" class="font-bold text-blue-800 underline">${escapeHtml(src.state!)} — ${escapeHtml(src.name)}</a> · <a href="/opportunities/state/${escapeHtml(stSlug)}" class="text-indigo-700 underline font-semibold">State Schemes</a> · <a href="${escapeHtml(src.officialUrl)}" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline font-semibold">Official Portal</a> — <span>${escapeHtml(src.authority)} · ${escapeHtml(src.description)}</span></li>`;
                 })
                 .join('\n              ')}
             </ul>
@@ -1128,13 +1129,12 @@ function runPrerender(): void {
     }
   }
 
-  // 3. All Sovereign Investments (/investments/:slug) — Non-sovereign/thin stubs get noindex, follow + AdSense stripped
+  // 3. All Sovereign & Statutory Investments (/investments/:slug) — all public canonical routes are index, follow
   const indexableInvestments = investments.filter(isIndexableInvestment);
   for (let invIdx = 0; invIdx < investments.length; invIdx++) {
     const inv = investments[invIdx];
     const slug = inv.slug || inv.id;
     const routePath = `/investments/${slug}`;
-    const invIndexable = isIndexableInvestment(inv);
     const minInv = inv.minInvestment ? `₹${inv.minInvestment.toLocaleString('en-IN')}` : 'As notified';
     const maxInv = inv.maxInvestment ? (typeof inv.maxInvestment === 'number' ? `₹${inv.maxInvestment.toLocaleString('en-IN')}` : inv.maxInvestment) : 'No upper limit';
     const returnVal = inv.expectedReturn || inv.notifiedRate || 'Sovereign Rate';
@@ -1208,7 +1208,6 @@ function runPrerender(): void {
       title: `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Rules | SarkarSaathi`,
       description: `${inv.title}: Check current interest rate (${returnVal}), sovereign backing (${inv.authority || 'Government of India'}), Section 54EC / 80C tax exemption, lock-in period (${lockVal}), and application steps.`,
       ogType: 'article',
-      noIndex: !invIndexable,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Sovereign Investments', path: '/investments' },
@@ -1686,11 +1685,9 @@ function runPrerender(): void {
       })
       .slice((srcIdx * 2) % Math.max(1, curatedOpportunities.length - 4), ((srcIdx * 2) % Math.max(1, curatedOpportunities.length - 4)) + 4);
 
-    const indexablePortals = officialSources.filter(isIndexableOfficialSource);
-    const idxInPortals = indexablePortals.findIndex((p) => getOfficialSourceSlug(p) === slug);
     const siblingPortals = pickCircularSiblings(
-      indexablePortals,
-      idxInPortals >= 0 ? idxInPortals : srcIdx % Math.max(1, indexablePortals.length),
+      officialSources,
+      srcIdx,
       4
     );
     const portalGuides = pickRelatedGuides(`verify gov.in official portal scam safety ${src.name} ${src.authority} ${src.description || ''}`, 2);
@@ -1745,13 +1742,10 @@ function runPrerender(): void {
       mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
     };
 
-    const sourceIndexable = isIndexableOfficialSource(src);
-
     writeRouteHtml(templateHtml, {
       routePath,
       title: `${src.name} — Verified Official Government Portal Guide | SarkarSaathi`,
       description: `${src.name} (${src.authority}): Official .gov.in portal link (${portalHref}), verified digital citizen services, applicable subsidies, and domain security checklist.`,
-      noIndex: !sourceIndexable,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Official Sources', path: '/official-sources' },
@@ -2070,7 +2064,6 @@ function runPrerender(): void {
       title: `${opp.title} (${opp.state || 'India'}) — Grant Details, Eligibility & Official Portal | SarkarSaathi`,
       description: `${opp.title} (${sectorVal}): Nodal Authority: ${authorityVal}. Funding / Outlay: ${cost}. Check eligibility criteria, required documents, and official application steps.`,
       ogType: 'article',
-      noIndex: !isIndexed,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Opportunities', path: '/opportunities' },
@@ -2111,28 +2104,6 @@ function runPrerender(): void {
     });
     generatedCount++;
   }
-
-  // 9. Pre-render clean noindex, follow shell for retired bulk synthetic opportunity URLs (served via HTTP 200 rewrite in vercel.json)
-  writeRouteHtml(templateHtml, {
-    routePath: '/legacy-archive',
-    omitCanonical: true,
-    noIndex: true,
-    title: 'Archived Regional & Infrastructure Record | SarkarSaathi',
-    description: 'Archived programmatic infrastructure record. Explore active verified Central & State subsidies, curated national grants, and editorial handbooks on SarkarSaathi.',
-    bodyHtml: `
-      <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
-        <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Archived Project Directory Record</div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Archived Infrastructure &amp; Regional Investment Record</h1>
-        <p class="text-gray-700 leading-relaxed">This legacy regional project entry has been archived from public search indexing in favour of curated national innovation grants, verified Central &amp; State subsidies, and state governance directories.</p>
-        <div class="pt-4 border-t border-gray-200 flex flex-wrap gap-4 text-sm font-medium">
-          <a href="/opportunities" class="text-blue-700 underline font-bold">Browse All Curated National Grants →</a>
-          <a href="/subsidies" class="text-blue-700 underline font-bold">Verified Government Subsidies</a>
-          <a href="/guides" class="text-blue-700 underline font-bold">In-Depth Editorial Handbooks</a>
-          <a href="/official-sources" class="text-blue-700 underline font-bold">Official .gov.in Portals Directory</a>
-        </div>
-      </article>`,
-  });
-  generatedCount++;
 
   console.log(`[Prerender-Static-SEO] Generated ${generatedCount} static HTML pages with unique <title>, canonical, JSON-LD, and semantic body in dist/.`);
 }

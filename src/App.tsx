@@ -12,7 +12,7 @@ import { subsidyRepository } from './infrastructure/repositories/SubsidyReposito
 import { questionRepository } from './infrastructure/repositories/QuestionRepository';
 import { getGuideBySlug } from './data/editorialGuidesData';
 import { getOfficialSourceBySlug, stateOfficialSources } from './utils/officialSources';
-import { isIndexableOpportunity, isIndexableInvestment, isIndexableOfficialSource } from './utils/seoQualityGate';
+import { isIndexableOpportunity } from './utils/seoQualityGate';
 import { 
   updateSEO, 
   injectStructuredData, 
@@ -76,6 +76,12 @@ export default function App() {
       if (normalizedRoot === '/compare') {
         return { route: '/comparisons', slug: null };
       }
+      if (normalizedRoot === '/calculators') {
+        return { route: '/tools', slug: null };
+      }
+      if (normalizedRoot === '/complaints') {
+        return { route: '/contact', slug: null };
+      }
       if (VALID_ROUTES.includes(normalizedRoot) || normalizedRoot === '/search') {
         return { route: normalizedRoot, slug: null };
       }
@@ -123,7 +129,12 @@ export default function App() {
       return { route: '/opportunities', slug: `state/${candidateStateSlug}` };
     }
 
-    if (root === '/schemes') {
+    if (root === '/state' && parts[1]) {
+      const candidateStateSlug = stateSlugAliases[parts[1].toLowerCase()] || parts[1].toLowerCase();
+      return { route: '/opportunities', slug: `state/${candidateStateSlug}` };
+    }
+
+    if (root === '/schemes' || root === '/scheme' || root === '/yojana') {
       const slug = parts.slice(1).join('/');
       if (!slug) {
         return { route: '/investment-schemes', slug: null };
@@ -137,6 +148,22 @@ export default function App() {
       }
       if (investmentSchemeRepository.getBySlug(targetSlug)) {
         return { route: '/investment-schemes', slug: targetSlug };
+      }
+    }
+
+    if (root === '/service') {
+      const slug = parts.slice(1).join('/');
+      if (!slug) {
+        return { route: '/official-sources', slug: null };
+      }
+      if (getOfficialSourceBySlug(slug)) {
+        return { route: '/official-sources', slug };
+      }
+      if (subsidyRepository.getBySlug(slug)) {
+        return { route: '/subsidies', slug };
+      }
+      if (opportunityRepository.getBySlug(slug)) {
+        return { route: '/opportunities', slug };
       }
     }
 
@@ -215,9 +242,8 @@ export default function App() {
       if (currentRoute === '/investments') {
         const item = investmentRepository.getBySlug(selectedSlug);
         if (item) {
-          const canonicalPath = `/investments/${selectedSlug}`;
+          const canonicalPath = `/investments/${item.slug || selectedSlug}`;
           const ogImage = getHubOgImage(canonicalPath);
-          const indexable = isIndexableInvestment(item);
           updateSEO({
             title: `${item.title} - Sovereign Investments, Interest & Tax Exemption | SarkarSaathi`,
             description: item.description 
@@ -225,7 +251,7 @@ export default function App() {
               : `Explore ${item.title} sovereign backing, interest rates, Section 54EC / 80C tax exemption rules, 5-year lock-in period and official application guide.`,
             canonicalPath,
             keywords: `${item.title}, sovereign bonds, 54ec capital gains tax, rbi sovereign gold bonds, tax exemption india, sarkar saathi`,
-            noIndex: !indexable,
+            noIndex: false,
             openGraph: {
               title: `${item.title} - Sovereign Investment & Tax Guide`,
               description: item.description || `Sovereign backed returns & capital gains tax exemptions. Explore interest rates, eligibility & verified details.`,
@@ -334,15 +360,14 @@ export default function App() {
         }
         const item = opportunityRepository.getBySlug(selectedSlug);
         if (item) {
-          const canonicalPath = `/opportunities/${selectedSlug}`;
+          const canonicalPath = `/opportunities/${item.slug || selectedSlug}`;
           const ogImage = getHubOgImage(canonicalPath);
-          const indexable = isIndexableOpportunity(item);
           updateSEO({
             title: `${item.title} - Government Opportunity & Grant | SarkarSaathi`,
             description: `Verified government opportunity: ${item.title}. Authority: ${item.authority || 'Government of India'}. Funding: ${item.fundingAmount || 'Check notice'}. Eligibility & apply guide.`,
             canonicalPath,
             keywords: `${item.title}, government grant, ${item.authority || 'govt of india'}, research fellowship, public opportunity`,
-            noIndex: !indexable,
+            noIndex: false,
             openGraph: {
               title: `${item.title} - Government Grant & Opportunity`,
               description: `Funding: ${item.fundingAmount || 'Official Grant'}. Authority: ${item.authority || 'Govt of India'}. Full eligibility & apply link on SarkarSaathi.`,
@@ -421,7 +446,7 @@ export default function App() {
               : `Official government subsidy scheme: ${item.title}. Benefit: ${benefit}. Authority: ${authority}. Check full eligibility and official application portal.`,
             canonicalPath,
             keywords: `${item.title}, government subsidy, ${item.category || 'subsidy'}, apply online, dbt bharat, ${authority}`,
-            noIndex: isQuarantined,
+            noIndex: false,
             openGraph: {
               title: isQuarantined
                 ? `${item.title} (Under Review)`
@@ -445,13 +470,12 @@ export default function App() {
         if (item) {
           const canonicalPath = `/official-sources/${selectedSlug}`;
           const ogImage = getHubOgImage(canonicalPath);
-          const indexableSource = isIndexableOfficialSource(item);
           updateSEO({
             title: `${item.name} - Official Government Portal & Services | SarkarSaathi`,
             description: `${item.description} Access verified direct government links, digital citizen services, and related public schemes for ${item.authority}.`,
             canonicalPath,
             keywords: `${item.name}, ${item.authority}, official government portal, citizen digital services`,
-            noIndex: !indexableSource,
+            noIndex: false,
             openGraph: {
               title: `${item.name} - Official Government Portal & Services`,
               description: `${item.description} Access verified direct government links and digital citizen services for ${item.authority}.`,
@@ -861,6 +885,12 @@ export default function App() {
         if (root === '/compare') {
           setCurrentRoute('/comparisons');
           setSelectedSlug(null);
+        } else if (root === '/calculators') {
+          setCurrentRoute('/tools');
+          setSelectedSlug(null);
+        } else if (root === '/complaints') {
+          setCurrentRoute('/contact');
+          setSelectedSlug(null);
         } else if (VALID_ROUTES.includes(root) || root === '/search') {
           setCurrentRoute(root);
           setSelectedSlug(null);
@@ -890,7 +920,10 @@ export default function App() {
           setCurrentRoute(root);
           setSelectedSlug(itemSlug);
         }
-      } else if (root === '/schemes') {
+      } else if (root === '/state' && itemSlug) {
+        setCurrentRoute('/opportunities');
+        setSelectedSlug(`state/${itemSlug}`);
+      } else if (root === '/schemes' || root === '/scheme' || root === '/yojana') {
         let targetSlug = itemSlug || '';
         if (targetSlug === 'pm-kisan') {
           targetSlug = 'pm-kisan-samman-nidhi';
@@ -901,6 +934,20 @@ export default function App() {
         } else if (investmentSchemeRepository.getBySlug(targetSlug)) {
           setCurrentRoute('/investment-schemes');
           setSelectedSlug(targetSlug);
+        } else {
+          setCurrentRoute('/404');
+          setSelectedSlug(null);
+        }
+      } else if (root === '/service' && itemSlug) {
+        if (getOfficialSourceBySlug(itemSlug)) {
+          setCurrentRoute('/official-sources');
+          setSelectedSlug(itemSlug);
+        } else if (subsidyRepository.getBySlug(itemSlug)) {
+          setCurrentRoute('/subsidies');
+          setSelectedSlug(itemSlug);
+        } else if (opportunityRepository.getBySlug(itemSlug)) {
+          setCurrentRoute('/opportunities');
+          setSelectedSlug(itemSlug);
         } else {
           setCurrentRoute('/404');
           setSelectedSlug(null);

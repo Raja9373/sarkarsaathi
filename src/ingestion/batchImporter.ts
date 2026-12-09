@@ -1,4 +1,5 @@
 import { Opportunity, Tender } from '../types';
+import { generateCleanSlug } from '../utils/seo';
 import { BatchImportRequest, BatchImportResult, StagedOpportunity, StagedTender } from './types';
 import { validateOpportunityRecord, validateTenderRecord } from './validation';
 import { DuplicateDetector } from './duplicates';
@@ -116,7 +117,7 @@ export class BatchImporter {
         // 3. Stage only valid NEW records with exact preserved values
         const rawHash = JSON.stringify(rec);
         const stagedId = rec.id || `opp-stage-${request.batchId}-${idx}-${Date.now()}`;
-        const stagedSlug = rec.slug || (rec.title ? rec.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : `opp-${idx}-${Date.now()}`);
+        const stagedSlug = rec.slug || (rec.title ? generateCleanSlug(rec.title) : `opp-${idx}-${Date.now()}`);
 
         const staged: StagedOpportunity = {
           ...rec as Opportunity,
@@ -267,7 +268,7 @@ export class BatchImporter {
         // 3. Stage only valid NEW records with exact preserved values
         const refId = (rec.id || (rec as any).tenderId || (rec as any).referenceId || (rec as any).tenderRefNumber)?.toString().trim()!;
         const rawHash = JSON.stringify(rec);
-        const stagedSlug = rec.slug || (rec.title ? rec.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : `tender-${idx}-${Date.now()}`);
+        const stagedSlug = rec.slug || (rec.title ? generateCleanSlug(rec.title) : `tender-${idx}-${Date.now()}`);
 
         const staged: StagedTender = {
           ...rec as Tender,

@@ -1,6 +1,7 @@
 import { VerifiedSource, StagedOpportunity } from './types';
 import { validateOpportunityData } from './validation';
 import { isDuplicateOpportunity } from './duplicates';
+import { generateCleanSlug } from '../utils/seo';
 
 export interface OGDConnectorResult {
   sourceId: string;
@@ -111,7 +112,7 @@ export class OGDIndiaConnector {
           }
 
           const titleVal = String(item.title || item.scheme_name || item.opportunity_title || '').trim();
-          const slugVal = titleVal.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          const slugVal = generateCleanSlug(titleVal);
           const categoryVal = String(item.type || item.category || 'Government Scheme').trim();
 
           const normalized = {

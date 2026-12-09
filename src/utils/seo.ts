@@ -35,6 +35,41 @@ export const normalizeCanonicalUrl = (path?: string): string => {
 };
 
 /**
+ * Generates clean, single-hyphen URL slugs for newly ingested or created records
+ * without mutating any pre-existing live dataset slugs.
+ */
+export const generateCleanSlug = (input: string): string => {
+  return String(input || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
+/**
+ * Detects dynamic search/filter query parameters (?search=, ?q=, ?filter=)
+ * which should carry noindex, follow while clean canonical paths remain index, follow.
+ */
+export const hasDynamicSearchOrFilterQuery = (search?: string): boolean => {
+  const queryStr =
+    typeof search === 'string'
+      ? search
+      : typeof window !== 'undefined'
+        ? window.location.search
+        : '';
+  if (!queryStr) return false;
+  try {
+    const params = new URLSearchParams(queryStr);
+    return ['search', 'q', 'filter'].some((key) => {
+      const val = params.get(key);
+      return val !== null && val.trim() !== '';
+    });
+  } catch {
+    return /(?:^|[?&])(?:search|q|filter)=[^&]+/i.test(queryStr);
+  }
+};
+
+/**
  * Returns a dedicated, high-converting 1200x630 vector Open Graph image URL
  * matching the specific hub or detail route to maximize social CTR.
  */
@@ -72,6 +107,8 @@ export const updateSEO = ({
   openGraph,
   noIndex = false,
 }: SEOProps) => {
+  if (typeof document === 'undefined') return;
+
   // Title
   document.title = title;
 
@@ -95,18 +132,24 @@ export const updateSEO = ({
     metaKeywords.setAttribute('content', keywords);
   }
 
-  // Robots meta (explicitly set index, follow or noindex, follow on every route transition)
-  let metaRobots = document.querySelector('meta[name="robots"]');
-  if (!metaRobots) {
-    metaRobots = document.createElement('meta');
-    metaRobots.setAttribute('name', 'robots');
-    document.head.appendChild(metaRobots);
-  }
-  if (noIndex === true) {
-    metaRobots.setAttribute('content', 'noindex, follow');
-  } else {
-    metaRobots.setAttribute('content', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
-  }
+  // Robots meta: index, follow on all public canonical routes; noindex, follow ONLY on
+  // explicit noIndex pages (404/search/private) or dynamic ?search=/?q=/?filter= query URLs.
+  const shouldNoIndex = noIndex === true || hasDynamicSearchOrFilterQuery();
+  const robotsContent = shouldNoIndex
+    ? 'noindex, follow'
+    : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
+  ['robots', 'googlebot', 'bingbot'].forEach((tagName) => {
+    let metaTag = document.querySelector(`meta[name="${tagName}"]`);
+    if (!metaTag && tagName === 'robots') {
+      metaTag = document.createElement('meta');
+      metaTag.setAttribute('name', 'robots');
+      document.head.appendChild(metaTag);
+    }
+    if (metaTag) {
+      metaTag.setAttribute('content', robotsContent);
+    }
+  });
 
   // Canonical Link
   let canonical = document.querySelector('link[rel="canonical"]');

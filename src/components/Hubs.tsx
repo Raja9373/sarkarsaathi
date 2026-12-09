@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ExternalLink, ShieldCheck, ArrowRight, Building2, TrendingUp, Award, FileText, Newspaper, Bookmark, Share2, Lightbulb, Users, Leaf, Megaphone, ChevronLeft, ChevronRight, Filter, X, ArrowUpDown, RotateCcw, Calculator, CheckCircle2, AlertCircle, Info, BookOpen } from 'lucide-react';
 import { investmentRepository, investmentSchemeRepository, opportunityRepository, tenderRepository, newsRepository } from '../infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../infrastructure/repositories/SubsidyRepository';
@@ -971,21 +971,25 @@ export function GenericHubView({
     return CatalogQueryManager.paginateOpportunities(items, queryOptions);
   }, [repository, type, items, queryOptions]);
 
+  const hadActiveSearchRef = useRef(false);
+
   useEffect(() => {
     if (search.trim()) {
+      hadActiveSearchRef.current = true;
       updateSEO({
         title: `Search: ${search.trim()} - SarkarSaathi`,
         description: `Search results for ${search.trim()} across verified government records on SarkarSaathi.`,
         noIndex: true
       });
-    } else if (paginatedResult.total === 0) {
+    } else if (hadActiveSearchRef.current) {
+      hadActiveSearchRef.current = false;
       updateSEO({
-        title: `${title} - SarkarSaathi`,
-        description: `Browse verified government opportunities and public services on SarkarSaathi.`,
-        noIndex: true
+        title: `${title} | SarkarSaathi`,
+        description: `Browse verified government schemes, subsidies, sovereign investments, and public opportunities on SarkarSaathi.`,
+        noIndex: false
       });
     }
-  }, [search, paginatedResult.total, title]);
+  }, [search, title]);
 
   const handleSearchChange = (val: string) => {
     setSearch(val);
@@ -2271,9 +2275,6 @@ export function OfficialSourcesView({ onNavigate }: { onNavigate?: (route: strin
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredSources.map(s => {
           const slug = getOfficialSourceSlug(s);
-          const stateSlug = s.state ? s.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
-          const targetRoute = s.type === 'CENTRAL' || !stateSlug ? '/official-sources' : '/opportunities';
-          const targetSlug = s.type === 'CENTRAL' || !stateSlug ? slug : `state/${stateSlug}`;
           return (
             <div key={s.officialUrl} className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between shadow-xs hover:border-slate-300 transition">
               <div>
@@ -2283,11 +2284,19 @@ export function OfficialSourcesView({ onNavigate }: { onNavigate?: (route: strin
                     {s.type === 'CENTRAL' ? 'Central' : s.type === 'STATE' ? 'State' : 'UT'}
                   </span>
                 </div>
-                <h4 
-                  onClick={() => onNavigate && onNavigate(targetRoute, targetSlug)}
-                  className="font-bold text-slate-900 mt-1 mb-2 hover:text-indigo-600 cursor-pointer"
-                >
-                  {s.name}
+                <h4 className="font-bold text-slate-900 mt-1 mb-2">
+                  <a
+                    href={`/official-sources/${slug}`}
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate('/official-sources', slug);
+                      }
+                    }}
+                    className="hover:text-indigo-600 transition"
+                  >
+                    {s.name}
+                  </a>
                 </h4>
                 <p className="text-xs text-slate-500 mb-4 line-clamp-3">{s.description}</p>
                 <div className="text-[11px] text-slate-400">Authority: {s.authority}</div>
@@ -2295,12 +2304,16 @@ export function OfficialSourcesView({ onNavigate }: { onNavigate?: (route: strin
               
               <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2">
                 {onNavigate && (
-                  <button
-                    onClick={() => onNavigate(targetRoute, targetSlug)}
+                  <a
+                    href={`/official-sources/${slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate('/official-sources', slug);
+                    }}
                     className="flex-1 py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl text-center transition"
                   >
-                    {s.type === 'CENTRAL' ? 'View Details' : 'State Schemes & Grants'}
-                  </button>
+                    View Portal Guide
+                  </a>
                 )}
                 <a 
                   href={s.officialUrl} 

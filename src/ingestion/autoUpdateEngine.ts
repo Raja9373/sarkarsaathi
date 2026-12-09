@@ -4,6 +4,7 @@ import { globalConnectorManager, ConnectorFetchResult } from './connectors';
 import { subsidyRepository } from '../infrastructure/repositories/SubsidyRepository';
 import { validateSubsidyData } from './validation';
 import { Subsidy } from '../types';
+import { generateCleanSlug } from '../utils/seo';
 
 export interface RunReportSummary {
   runTimestamp: string;
@@ -292,7 +293,7 @@ export class AutoUpdateEngine {
           const cleanSubsidy: Subsidy = {
             id: itemId || `SUB-AUTO-${Date.now()}-${idx}`,
             title: item.title,
-            slug: itemSlug || item.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+            slug: itemSlug || generateCleanSlug(item.title),
             category: item.category || 'Government Subsidy',
             subcategory: item.subcategory,
             benefitType: item.benefitType,

@@ -3,7 +3,7 @@ import { OfficialSource, getOfficialSourceSlug } from '../../utils/officialSourc
 import { opportunityRepository } from '../../infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../../infrastructure/repositories/SubsidyRepository';
 import { editorialGuides } from '../../data/editorialGuidesData';
-import { isIndexableOpportunity, isIndexableOfficialSource } from '../../utils/seoQualityGate';
+import { isIndexableOpportunity } from '../../utils/seoQualityGate';
 import { useSEO } from '../../utils/seo';
 import {
   ExternalLink,
@@ -26,13 +26,12 @@ interface OfficialSourceDetailViewProps {
 
 export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialSourceDetailViewProps) {
   const slug = getOfficialSourceSlug(item);
-  const indexableSource = isIndexableOfficialSource(item);
 
   useSEO({
     title: `${item.name} - Official Government Portal & Citizen Verification Guide | SarkarSaathi`,
     description: `${item.description} Access verified links, digital citizen services, domain-safety checks, and related schemes for ${item.authority}.`,
     canonicalPath: `/official-sources/${slug}`,
-    noIndex: !indexableSource,
+    noIndex: false,
     openGraph: {
       title: `${item.name} - Verified Official Government Source`,
       description: item.description,
@@ -378,11 +377,11 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
               Curated National Grants &amp; Innovation Calls ({item.state || 'Pan-India'})
             </h2>
             <a
-              href={item.state ? `/opportunities/state/${item.state.toLowerCase().replace(/\s+/g, '-')}` : '/opportunities'}
+              href={item.state ? `/opportunities/state/${item.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` : '/opportunities'}
               onClick={(e) => {
                 e.preventDefault();
                 item.state
-                  ? onNavigate('/opportunities', `state/${item.state.toLowerCase().replace(/\s+/g, '-')}`)
+                  ? onNavigate('/opportunities', `state/${item.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`)
                   : onNavigate('/opportunities');
               }}
               className="text-xs font-semibold text-indigo-600 hover:underline"

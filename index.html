@@ -28,8 +28,26 @@
     <script>
       (function() {
         try {
-          var pathname = window.location.pathname;
-          if (pathname.indexOf('/search') === 0 || pathname.indexOf('/admin') === 0 || pathname.indexOf('/404') === 0) {
+          var pathname = window.location.pathname || '/';
+          var search = window.location.search || '';
+          var params = new URLSearchParams(search);
+          var hasSearchFilterQuery = ['search', 'q', 'filter'].some(function(key) {
+            var val = params.get(key);
+            return val !== null && val.trim() !== '';
+          });
+          var isNonIndexRoute =
+            pathname === '/search' || pathname.indexOf('/search/') === 0 ||
+            pathname === '/admin' || pathname.indexOf('/admin/') === 0 ||
+            pathname === '/404' || pathname === '/saved' || pathname === '/recently-viewed';
+
+          if (hasSearchFilterQuery || isNonIndexRoute) {
+            ['robots', 'googlebot', 'bingbot'].forEach(function(name) {
+              var tag = document.querySelector('meta[name="' + name + '"]');
+              if (tag) tag.setAttribute('content', 'noindex, follow');
+            });
+          }
+
+          if (isNonIndexRoute) {
             return;
           }
           var cleanPath = pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
