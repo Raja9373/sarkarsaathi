@@ -1,29 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Opportunity } from '../../types';
-import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
 import { opportunityRepository } from '../../infrastructure/repositories/InvestmentRepository';
 import { isIndexableOpportunity } from '../../utils/seoQualityGate';
+import { getOpportunityEnrichment } from '../../utils/detailEnrichment';
+import { PRODUCTION_DOMAIN } from '../../utils/seo';
 import {
   MapPin,
   Briefcase,
   Calendar,
-  Layers,
-  Lightbulb,
   ShieldCheck,
   AlertCircle,
   Landmark,
   FileCheck2,
   Compass,
-  DollarSign,
   Clock,
   CheckCircle2,
-  Building,
   HelpCircle,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
-  ArrowRight
+  ArrowRight,
+  Building2,
+  ClipboardList,
+  Table2
 } from 'lucide-react';
 
 interface OpportunityDetailViewProps {
@@ -54,10 +52,14 @@ const PaimanaBanner: React.FC = () => {
 };
 
 const Disclaimer: React.FC<{ item: Opportunity }> = ({ item }) => {
-  const isPaimana = item.implementingAgency?.includes('PAIMANA') || item.authority?.includes('PAIMANA') || item.sourceAuthority?.includes('PAIMANA') || item.id?.startsWith('paimana-');
+  const isPaimana =
+    item.implementingAgency?.includes('PAIMANA') ||
+    item.authority?.includes('PAIMANA') ||
+    item.sourceAuthority?.includes('PAIMANA') ||
+    item.id?.startsWith('paimana-');
   const text = isPaimana
-    ? "This is a government-monitored infrastructure project tracked via official ministry flash reports."
-    : "This is an informational listing based on the cited official source. Users should verify the latest project status, eligibility, requirements and participation process with the responsible authority before taking any action.";
+    ? 'This is a government-monitored infrastructure project tracked via official ministry flash reports.'
+    : 'This is an informational listing based on the cited official source. Users should verify the latest project status, eligibility, requirements and participation process with the responsible authority before taking any action.';
 
   return (
     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs sm:text-sm text-slate-600 flex items-start gap-3">
@@ -68,46 +70,114 @@ const Disclaimer: React.FC<{ item: Opportunity }> = ({ item }) => {
 };
 
 const RelatedOpportunities: React.FC<{ item: Opportunity }> = ({ item }) => {
-  const allOpportunities = useMemo(() => opportunityRepository.getAll().filter(isIndexableOpportunity), []);
+  const allOpportunities = useMemo(() => opportunityRepository.getAll(), []);
   const related = useMemo(() => {
-    return allOpportunities
-      .filter(o => o.id !== item.id && (o.sector === item.sector || o.state === item.state))
-      .slice(0, 4);
+    const itemState = (item.state || '').toLowerCase().trim();
+    const itemSector = (item.sector || item.category || '').toLowerCase().trim();
+    const candidates = allOpportunities.filter((o) => o.id !== item.id && o.slug !== item.slug);
+
+    const sameStateAndSector: Opportunity[] = [];
+    const sameStateOnly: Opportunity[] = [];
+    const sameSectorOnly: Opportunity[] = [];
+    const curatedFallback: Opportunity[] = [];
+
+    for (const o of candidates) {
+      const oState = (o.state || '').toLowerCase().trim();
+      const oSector = (o.sector || o.category || '').toLowerCase().trim();
+      const stateMatch = Boolean(itemState && !/multiple|all india|pan-india/i.test(itemState) && oState === itemState);
+      const sectorMatch = Boolean(itemSector && oSector && (oSector === itemSector || oSector.includes(itemSector) || itemSector.includes(oSector)));
+
+      if (stateMatch && sectorMatch && sameStateAndSector.length < 6) {
+        sameStateAndSector.push(o);
+      } else if (stateMatch && sameStateOnly.length < 6) {
+        sameStateOnly.push(o);
+      } else if (sectorMatch && sameSectorOnly.length < 6) {
+        sameSectorOnly.push(o);
+      } else if (isIndexableOpportunity(o) && curatedFallback.length < 6) {
+        curatedFallback.push(o);
+      }
+    }
+
+    const picked: Opportunity[] = [];
+    const seen = new Set<string>();
+    const addPool = (pool: Opportunity[]) => {
+      // Prioritize curated indexable entries within each pool first
+      const sorted = [...pool].sort((a, b) => Number(isIndexableOpportunity(b)) - Number(isIndexableOpportunity(a)));
+      for (const entry of sorted) {
+        if (picked.length >= 6) break;
+        const key = entry.slug || entry.id;
+        if (!seen.has(key)) {
+          seen.add(key);
+          picked.push(entry);
+        }
+      }
+    };
+
+    addPool(sameStateAndSector);
+    addPool(sameStateOnly);
+    addPool(sameSectorOnly);
+    addPool(curatedFallback);
+    return picked.slice(0, 6);
   }, [allOpportunities, item]);
 
   if (related.length === 0) return null;
 
-  const stateSlug = item.state ? item.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : null;
+  const stateSlug =
+    item.state && !/multiple|all india|pan-india/i.test(item.state)
+      ? item.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      : null;
+  const sectorSlug = item.sector
+    ? item.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    : null;
 
   return (
     <section className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-bold text-slate-900">Related Government Opportunities</h2>
-        {stateSlug && (
-          <a
-            href={`/opportunities/state/${stateSlug}`}
-            className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition flex items-center gap-1"
-          >
-            <span>All {item.state} Opportunities</span>
-            <ArrowRight className="w-3 h-3" />
-          </a>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold text-slate-900">
+          Related Government Opportunities ({related.length} in Same State &amp; Sector)
+        </h2>
+        <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+          {stateSlug && (
+            <a
+              href={`/opportunities/state/${stateSlug}`}
+              className="text-indigo-600 hover:text-indigo-800 transition inline-flex items-center gap-1"
+            >
+              <span>All {item.state} Opportunities</span>
+              <ArrowRight className="w-3 h-3" />
+            </a>
+          )}
+          {sectorSlug && (
+            <a
+              href={`/opportunities/sector/${sectorSlug}`}
+              className="text-blue-700 hover:text-blue-900 transition inline-flex items-center gap-1"
+            >
+              <span>{item.sector} Hub</span>
+              <ArrowRight className="w-3 h-3" />
+            </a>
+          )}
+        </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {related.map(rel => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {related.map((rel) => (
           <a
             key={rel.id}
             href={`/opportunities/${rel.slug || rel.id}`}
-            className="p-4 border border-slate-100 rounded-xl hover:bg-slate-50 hover:border-indigo-200 transition group block"
+            className="p-4 border border-slate-200/80 rounded-xl hover:bg-slate-50 hover:border-indigo-300 transition group flex flex-col justify-between space-y-2"
           >
-            <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-              <span className="font-semibold text-slate-500">{rel.sector || 'Public Project'}</span>
-              {rel.state && <span className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{rel.state}</span>}
+            <div>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1 gap-1.5">
+                <span className="font-semibold text-indigo-700 truncate">{rel.sector || rel.category || 'Public Project'}</span>
+                {rel.state && (
+                  <span className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 shrink-0">{rel.state}</span>
+                )}
+              </div>
+              <h3 className="text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition mb-1 line-clamp-2">
+                {rel.title}
+              </h3>
             </div>
-            <h3 className="text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition mb-1 line-clamp-2">
-              {rel.title}
-            </h3>
-            <p className="text-xs text-slate-500 line-clamp-1">{rel.authority || rel.sourceAuthority}</p>
+            <p className="text-xs text-slate-500 line-clamp-1 pt-2 border-t border-slate-100">
+              {rel.authority || rel.sourceAuthority || 'Government of India'}
+            </p>
           </a>
         ))}
       </div>
@@ -116,105 +186,96 @@ const RelatedOpportunities: React.FC<{ item: Opportunity }> = ({ item }) => {
 };
 
 export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ item }) => {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const anyItem = item as any;
+  const enrichment = useMemo(() => getOpportunityEnrichment(item), [item]);
 
-  const stateSlug = item.state ? item.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : null;
-  const sectorSlug = item.sector ? item.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : null;
-
-  // Generate contextual FAQs for deep SEO and indexing signals
-  const faqs = useMemo(() => {
-    const list = [
-      {
-        question: `What is ${item.title}?`,
-        answer: anyItem.opportunityDescription || item.description || `${item.title} is a verified government-promoted initiative under ${item.authority || 'the Government of India'}, categorized within the ${item.sector || 'public development'} sector.`
-      },
-      {
-        question: `Which authority or ministry oversees this project?`,
-        answer: `This project is administered and promoted by ${item.authority || anyItem.projectAuthority || 'the competent government authority'}. ${anyItem.implementingAgency ? `The implementing agency is ${anyItem.implementingAgency}.` : ''} Verification and official status can be tracked via ${item.sourceAuthority || 'official government registries'}.`
-      },
-      {
-        question: `Where is this project located and what is its geographical scope?`,
-        answer: `The initiative is situated in ${item.state || 'India'}${anyItem.district ? `, specifically in the ${anyItem.district} district` : ''}${anyItem.city ? ` (${anyItem.city})` : ''}. It contributes to regional development and industrial capacity within the ${item.sector || 'designated'} domain.`
-      },
-      {
-        question: `What are the eligibility and application guidelines?`,
-        answer: item.eligibility
-          ? `Eligibility criteria: ${item.eligibility}. ${item.applicationProcess ? `Application process: ${item.applicationProcess}` : 'Applications and proposals must be submitted through the nodal single-window clearance or departmental portal.'}`
-          : `Interested participants and investors should consult the official nodal portal (${item.sourceUrl || 'official website'}) for current eligibility guidelines, document requirements, and allotment rules.`
-      }
-    ];
-
-    if (item.totalProjectCost || anyItem.investmentRequired) {
-      list.push({
-        question: `What is the financial scale and investment required?`,
-        answer: `The total estimated project cost is ${item.totalProjectCost || 'as designated in project reports'}${anyItem.investmentRequired ? `, with an investment requirement of ${anyItem.investmentRequired}` : ''}${anyItem.fundingRequirement ? ` (${anyItem.fundingRequirement})` : ''}.`
-      });
-    }
-
-    return list;
-  }, [item, anyItem]);
+  const stateSlug =
+    item.state && !/multiple|all india|pan-india/i.test(item.state)
+      ? item.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      : null;
+  const sectorSlug = item.sector
+    ? item.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    : null;
 
   useEffect(() => {
     if (!item) return;
-    document.title = `${item.title} | Government Opportunity | SarkarSaathi`;
 
-    const canonicalUrl = `https://sarkarsaathi.org/opportunities/${item.slug || item.id}`;
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/opportunities/${item.slug || item.id}`;
 
-    const jsonLd = {
+    const govServiceLd = {
       '@context': 'https://schema.org',
       '@type': 'GovernmentService',
-      'name': item.title,
-      'description': item.description || `Official government opportunity: ${item.title}`,
-      'serviceType': item.opportunityType || item.category || 'Government Opportunity',
-      'provider': {
+      name: item.title,
+      description: item.description || `Official government opportunity: ${item.title}`,
+      serviceType: item.opportunityType || item.category || 'Government Opportunity',
+      provider: {
         '@type': 'GovernmentOrganization',
-        'name': item.authority || item.sourceAuthority || 'Government of India',
-        'url': item.sourceUrl || 'https://sarkarsaathi.org'
+        name: enrichment.nodalAgency.agencyName,
+        url: enrichment.nodalAgency.officialPortalUrl,
       },
-      'areaServed': {
+      areaServed: {
         '@type': 'AdministrativeArea',
-        'name': item.state || 'India'
+        name: enrichment.displayState,
       },
-      'url': canonicalUrl
+      url: canonicalUrl,
+    };
+
+    const articleLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${item.title} — Nodal Agency, Incentives & DPR Submission Guide`,
+      description: item.description || `${item.title} administered via ${enrichment.nodalAgency.agencyName}.`,
+      author: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi Policy & Infrastructure Research Desk',
+        url: PRODUCTION_DOMAIN,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi',
+        url: PRODUCTION_DOMAIN,
+      },
+      datePublished: item.lastVerifiedDate || anyItem.lastVerified || '2026-09-18',
+      dateModified: '2026-12-10',
+      mainEntityOfPage: canonicalUrl,
     };
 
     const breadcrumbLd = {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
-      'itemListElement': [
+      itemListElement: [
         {
           '@type': 'ListItem',
-          'position': 1,
-          'name': 'Home',
-          'item': 'https://sarkarsaathi.org/'
+          position: 1,
+          name: 'Home',
+          item: `${PRODUCTION_DOMAIN}/`,
         },
         {
           '@type': 'ListItem',
-          'position': 2,
-          'name': 'Opportunities',
-          'item': 'https://sarkarsaathi.org/opportunities'
+          position: 2,
+          name: 'Opportunities',
+          item: `${PRODUCTION_DOMAIN}/opportunities`,
         },
         {
           '@type': 'ListItem',
-          'position': 3,
-          'name': item.title,
-          'item': canonicalUrl
-        }
-      ]
+          position: 3,
+          name: item.title,
+          item: canonicalUrl,
+        },
+      ],
     };
 
     const faqLd = {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      'mainEntity': faqs.map(f => ({
+      mainEntity: enrichment.faqs.map((f) => ({
         '@type': 'Question',
-        'name': f.question,
-        'acceptedAnswer': {
+        name: f.question,
+        acceptedAnswer: {
           '@type': 'Answer',
-          'text': f.answer
-        }
-      }))
+          text: f.answer,
+        },
+      })),
     };
 
     const scriptId = 'opportunity-jsonld';
@@ -225,20 +286,28 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
       script.type = 'application/ld+json';
       document.head.appendChild(script);
     }
-    script.textContent = JSON.stringify([jsonLd, breadcrumbLd, faqLd]);
+    script.textContent = JSON.stringify([govServiceLd, articleLd, breadcrumbLd, faqLd]);
 
     return () => {
-      if (script) script.remove();
+      const existing = document.getElementById(scriptId);
+      if (existing) existing.remove();
     };
-  }, [item, faqs]);
+  }, [item, anyItem, enrichment]);
 
-  const isPaimana = item.implementingAgency?.includes('PAIMANA') || item.authority?.includes('PAIMANA') || item.sourceAuthority?.includes('PAIMANA') || item.id?.startsWith('paimana-');
+  const isPaimana =
+    item.implementingAgency?.includes('PAIMANA') ||
+    item.authority?.includes('PAIMANA') ||
+    item.sourceAuthority?.includes('PAIMANA') ||
+    item.id?.startsWith('paimana-');
 
   const unverifiedDeadlineRecords = ['opp-birac-big-29', 'opp-meity-tide-2-0', 'opp-dst-nidhi-prayas', 'opp-aim-atal-new-india'];
   const isUnverifiedDeadline = unverifiedDeadlineRecords.includes(item.id);
 
-  // Check available structured fields
-  const hasFinancials = isValidField(item.totalProjectCost) || isValidField(anyItem.investmentRequired) || isValidField(anyItem.fundingRequirement);
+  const hasFinancials =
+    isValidField(item.totalProjectCost) ||
+    isValidField(anyItem.investmentRequired) ||
+    isValidField(anyItem.fundingRequirement) ||
+    isValidField(anyItem.fundingAmount);
   const hasTimeline = isValidField(item.deadline) || isValidField(item.timeline);
   const hasLocation = isValidField(item.state) || isValidField(item.district) || isValidField(anyItem.city) || isValidField(item.sector);
   const hasEligibility = isValidField(item.eligibility);
@@ -263,7 +332,7 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
             >
               <MapPin className="w-3 h-3 text-slate-500" />
               <span>{item.state}</span>
-              {anyItem.district && <span className="text-slate-500 font-normal">({anyItem.district})</span>}
+              {isValidField(anyItem.district) && <span className="text-slate-500 font-normal">({anyItem.district})</span>}
             </a>
           )}
           {item.sector && sectorSlug && (
@@ -299,7 +368,7 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
               {item.description}
             </p>
           )}
-          {anyItem.opportunityDescription && anyItem.opportunityDescription !== item.description && (
+          {isValidField(anyItem.opportunityDescription) && anyItem.opportunityDescription !== item.description && (
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-xs sm:text-sm text-slate-700 leading-relaxed">
               <span className="font-bold text-slate-900 block mb-1">Strategic Scope &amp; Project Overview:</span>
               {anyItem.opportunityDescription}
@@ -308,14 +377,116 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
         </div>
       </div>
 
-      {/* 2. Key Project Parameters Grid */}
+      {/* 2. Official Nodal Agency & Single-Window Portal Box */}
+      <section className="bg-gradient-to-br from-slate-900 via-[#0d2244] to-[#113262] text-white rounded-2xl p-5 sm:p-7 shadow-sm border border-blue-900/60 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2 bg-blue-800/60 border border-blue-400/30 px-3 py-1 rounded-full text-xs font-bold text-blue-100">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>Official Nodal Agency &amp; Single-Window Portal ({enrichment.nodalAgency.shortCode})</span>
+          </div>
+          <span className="text-xs font-mono text-blue-200/90">
+            Jurisdiction: {enrichment.displayState}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200 block">
+              Designated State / Central Nodal Agency
+            </span>
+            <h2 className="text-base sm:text-lg font-extrabold text-white leading-snug">
+              {enrichment.nodalAgency.agencyName}
+            </h2>
+            <p className="text-xs text-blue-100/90">{enrichment.nodalAgency.ministryOrDept}</p>
+            <div className="pt-2">
+              <a
+                href={enrichment.nodalAgency.officialPortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:text-emerald-200 underline break-all"
+              >
+                <span>{enrichment.nodalAgency.officialPortalUrl}</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200 block">
+              Single-Window Clearance Mechanism
+            </span>
+            <div className="text-sm sm:text-base font-bold text-white">
+              {enrichment.nodalAgency.singleWindowName}
+            </div>
+            <p className="text-xs text-blue-100/90 leading-relaxed">
+              {enrichment.nodalAgency.clearanceMechanism}
+            </p>
+            <div className="pt-2 flex flex-wrap gap-2">
+              <a
+                href={enrichment.nodalAgency.singleWindowUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>Open Single-Window Portal</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11px] sm:text-xs text-blue-100/85 bg-blue-950/60 border border-blue-800/60 rounded-xl p-3 leading-relaxed">
+          <strong className="text-white">Verification Advisory:</strong> {enrichment.nodalAgency.verificationNote}
+        </p>
+      </section>
+
+      {/* 3. Project & Sector Specification Table */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <Table2 className="w-5 h-5 text-indigo-600" />
+            <span>Project &amp; Sector Specification Table ({enrichment.displaySector})</span>
+          </h2>
+          <span className="text-xs font-semibold text-slate-500">Central + State Industrial Incentives</span>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <th className="py-3 px-4 font-bold w-1/4">Specification Parameter</th>
+                <th className="py-3 px-4 font-bold w-2/5">Applicable Benchmark / Policy Tier</th>
+                <th className="py-3 px-4 font-bold">Regulatory &amp; Implementation Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {enrichment.specTable.map((row, idx) => (
+                <tr key={idx} className="hover:bg-slate-50/60 align-top">
+                  <td className="py-3 px-4 font-bold text-slate-900">{row.parameter}</td>
+                  <td className="py-3 px-4 font-semibold text-indigo-950 leading-relaxed">{row.value}</td>
+                  <td className="py-3 px-4 text-slate-600 leading-relaxed">{row.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 4. Key Project Parameters Grid (when record-specific structured metrics exist) */}
       {(hasFinancials || hasTimeline || hasLocation) && (
         <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs space-y-4">
           <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
             <Compass className="w-4 h-4 text-indigo-600" />
-            <span>Key Project Parameters</span>
+            <span>Verified Record Parameters</span>
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+            {isValidField(anyItem.fundingAmount) && (
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <span className="text-slate-400 font-bold uppercase text-[10px] block mb-1">Grant / Funding Ceiling</span>
+                <span className="font-bold text-emerald-700">{anyItem.fundingAmount}</span>
+              </div>
+            )}
             {isValidField(item.totalProjectCost) && (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block mb-1">Total Project Cost</span>
@@ -360,14 +531,16 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
             {isValidField(item.sector) && (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block mb-1">Sector &amp; Domain</span>
-                <span className="font-semibold text-slate-800">{item.sector} {item.subSector ? `(${item.subSector})` : ''}</span>
+                <span className="font-semibold text-slate-800">
+                  {item.sector} {item.subSector ? `(${item.subSector})` : ''}
+                </span>
               </div>
             )}
-            {(anyItem.district || anyItem.city) && (
+            {(isValidField(anyItem.district) || isValidField(anyItem.city) || isValidField(item.state)) && (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block mb-1">Location Details</span>
                 <span className="font-semibold text-slate-800">
-                  {[anyItem.city, anyItem.district, item.state].filter(Boolean).join(', ')}
+                  {[anyItem.city, anyItem.district, item.state].filter(isValidField).join(', ')}
                 </span>
               </div>
             )}
@@ -375,12 +548,57 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
         </section>
       )}
 
-      {/* 3. Project Governance & Administration */}
-      {(item.authority || anyItem.implementingAgency || anyItem.contactInformation || anyItem.projectStage) && (
+      {/* 5. Step-by-Step Application & DPR Submission Guide */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="space-y-1.5">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <ClipboardList className="w-5 h-5 text-indigo-600 shrink-0" />
+            <span>{enrichment.dprGuideTitle}</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{enrichment.dprIntro}</p>
+        </div>
+
+        <ol className="space-y-3">
+          {enrichment.dprSteps.map((step) => (
+            <li
+              key={step.stepNumber}
+              className="flex items-start gap-3.5 p-4 bg-slate-50 rounded-xl border border-slate-100"
+            >
+              <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                {step.stepNumber}
+              </span>
+              <div className="space-y-1">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">{step.title}</h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{step.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide">
+            Mandatory DPR &amp; Regulatory Enclosure Checklist
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {enrichment.dprChecklist.map((doc, idx) => (
+              <div
+                key={idx}
+                className="flex items-start gap-2.5 p-3 bg-emerald-50/40 border border-emerald-100 rounded-xl text-xs text-slate-700"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span className="leading-snug">{doc}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Project Governance & Eligibility Guidelines (Record-Specific Additions) */}
+      {(item.authority || anyItem.implementingAgency || hasEligibility || hasApplicationProcess || hasRequiredDocs) && (
         <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs space-y-4">
           <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
             <Landmark className="w-4 h-4 text-indigo-600" />
-            <span>Project Governance &amp; Administration</span>
+            <span>Project Governance, Eligibility &amp; Record Citations</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
             {item.authority && (
@@ -401,91 +619,79 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({ it
                 <span className="font-semibold text-emerald-700">{anyItem.projectStage}</span>
               </div>
             )}
-            {anyItem.contactInformation && (
+            {isValidField(anyItem.contactInformation) && (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block mb-1">Nodal Contact &amp; Office</span>
                 <span className="font-semibold text-slate-800">{anyItem.contactInformation}</span>
               </div>
             )}
           </div>
-        </section>
-      )}
 
-      {/* 4. Eligibility & Participation Guidelines */}
-      {(hasEligibility || hasApplicationProcess || hasRequiredDocs) && (
-        <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
-            <FileCheck2 className="w-4 h-4 text-indigo-600" />
-            <span>Eligibility &amp; Participation Guidelines</span>
-          </h2>
-          <div className="space-y-4 text-xs sm:text-sm text-slate-700">
-            {hasEligibility && (
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-900">Eligibility Criteria</h3>
-                <p className="leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">{item.eligibility}</p>
-              </div>
-            )}
-            {hasApplicationProcess && (
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-900">Application / Participation Process</h3>
-                <p className="leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">{item.applicationProcess}</p>
-              </div>
-            )}
-            {hasRequiredDocs && item.requiredDocuments && (
-              <div className="space-y-2">
-                <h3 className="font-bold text-slate-900">Required Documents &amp; Submissions</h3>
-                <ul className="list-disc pl-5 space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  {item.requiredDocuments.map((doc, idx) => (
-                    <li key={idx} className="text-slate-700">{doc}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* 5. Opportunity Q&A / FAQs (Indexed for Google Search Snippets) */}
-      <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs space-y-4">
-        <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
-          <HelpCircle className="w-4 h-4 text-indigo-600" />
-          <span>Frequently Asked Questions</span>
-        </h2>
-        <div className="space-y-2">
-          {faqs.map((faq, idx) => (
-            <div key={idx} className="border border-slate-200/80 rounded-xl overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                className="w-full p-4 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition"
-              >
-                <span>{faq.question}</span>
-                {openFaq === idx ? (
-                  <ChevronUp className="w-4 h-4 text-indigo-600 shrink-0 ml-2" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
-                )}
-              </button>
-              {openFaq === idx && (
-                <div className="p-4 pt-0 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/50">
-                  {faq.answer}
+          {(hasEligibility || hasApplicationProcess || hasRequiredDocs) && (
+            <div className="space-y-4 pt-3 border-t border-slate-100 text-xs sm:text-sm text-slate-700">
+              {hasEligibility && (
+                <div className="space-y-1">
+                  <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <FileCheck2 className="w-4 h-4 text-indigo-600" />
+                    <span>Notified Eligibility Criteria</span>
+                  </h3>
+                  <p className="leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">{item.eligibility}</p>
                 </div>
               )}
+              {hasApplicationProcess && (
+                <div className="space-y-1">
+                  <h3 className="font-bold text-slate-900">Official Application Channel</h3>
+                  <p className="leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">{item.applicationProcess}</p>
+                </div>
+              )}
+              {hasRequiredDocs && item.requiredDocuments && (
+                <div className="space-y-2">
+                  <h3 className="font-bold text-slate-900">Record-Specific Documents &amp; Submissions</h3>
+                  <ul className="list-disc pl-5 space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    {item.requiredDocuments.map((doc, idx) => (
+                      <li key={idx} className="text-slate-700">
+                        {doc}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 7. 4 Dynamic, Page-Specific FAQs (All Visible in Initial DOM + Matching FAQPage JSON-LD) */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+        <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+          <HelpCircle className="w-5 h-5 text-indigo-600" />
+          <span>Frequently Asked Questions — {item.title}</span>
+        </h2>
+        <div className="space-y-3">
+          {enrichment.faqs.map((faq, idx) => (
+            <div
+              key={idx}
+              className="border border-slate-200/80 rounded-xl p-4 bg-slate-50/60 space-y-1.5"
+            >
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                Q{idx + 1}. {faq.question}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 6. Related Opportunities (Interconnected Link Mesh) */}
+      {/* 8. 6 Related Opportunities in Same State & Sector */}
       <RelatedOpportunities item={item} />
-      
-      {/* 7. Source Transparency Card */}
+
+      {/* 9. Source Transparency Card */}
       <SourceTransparencyCard
         authority={item.authority}
-        sourceAuthority={item.sourceAuthority || item.sourceName || 'Government Portal'}
-        sourceUrl={item.sourceUrl}
+        sourceAuthority={item.sourceAuthority || item.sourceName || enrichment.nodalAgency.agencyName}
+        sourceUrl={item.sourceUrl || enrichment.nodalAgency.officialPortalUrl}
         verificationStatus={item.verificationStatus}
-        lastVerifiedDate={item.lastVerifiedDate}
+        lastVerifiedDate={item.lastVerifiedDate || anyItem.lastVerified}
       />
     </div>
   );

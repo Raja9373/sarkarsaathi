@@ -15,6 +15,7 @@ import {
 } from '../src/infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../src/infrastructure/repositories/SubsidyRepository';
 import { questionRepository } from '../src/infrastructure/repositories/QuestionRepository';
+import { getOpportunityEnrichment, getInvestmentEnrichment } from '../src/utils/detailEnrichment';
 
 describe('SEO Canonical & Detail Page Verification Tests', () => {
   it('1. normalizeCanonicalUrl correctly formats homepage canonical', () => {
@@ -132,22 +133,52 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
     assert.equal(hasDynamicSearchOrFilterQuery('?filter=msme'), true);
   });
 
-  it('10. generateCleanSlug produces single-hyphen slugs while preserving existing --- dataset URLs', () => {
+  it('10. generateCleanSlug produces single-hyphen slugs and legacy --- slugs resolve cleanly to normalized canonical slugs', () => {
     assert.equal(generateCleanSlug('MSME & Rural Industries'), 'msme-rural-industries');
     assert.equal(generateCleanSlug('Road Transport & Highways (NHAI)'), 'road-transport-highways-nhai');
 
-    // Existing live triple-hyphen slugs must remain intact and resolvable
+    // Legacy triple-hyphen slugs remain resolvable while canonical .slug is clean single-hyphen
     const legacyOpp = opportunityRepository.getBySlug('mospi-paimana-infrastructure-project-3-road-transport---highways');
-    assert.ok(legacyOpp, 'Existing --- opportunity slug must stay resolvable');
-    assert.equal(legacyOpp?.slug, 'mospi-paimana-infrastructure-project-3-road-transport---highways');
+    assert.ok(legacyOpp, 'Legacy --- opportunity slug must stay resolvable');
+    assert.equal(legacyOpp?.slug, 'mospi-paimana-infrastructure-project-3-road-transport-highways');
 
-    // Single-hyphen variant also resolves cleanly without 404
     const normalizedOpp = opportunityRepository.getBySlug('mospi-paimana-infrastructure-project-3-road-transport-highways');
     assert.equal(normalizedOpp?.id, legacyOpp?.id);
 
     const legacySub = subsidyRepository.getBySlug('gov-subsidy-benefit-scheme-619-agriculture---farmers-welfare');
-    assert.ok(legacySub, 'Existing --- subsidy slug must stay resolvable');
-    assert.equal(legacySub?.slug, 'gov-subsidy-benefit-scheme-619-agriculture---farmers-welfare');
+    assert.ok(legacySub, 'Legacy --- subsidy slug must stay resolvable');
+    assert.equal(legacySub?.slug, 'gov-subsidy-benefit-scheme-619-agriculture-farmers-welfare');
+
+    // Verify zero double/triple hyphens across canonical datasets
+    assert.equal(opportunityRepository.getAll().filter((o) => /--/.test(o.slug || '')).length, 0);
+    assert.equal(subsidyRepository.getAll().filter((s) => /--/.test(s.slug || '')).length, 0);
+  });
+
+  it('11. Detail enrichment generates Nodal Agency, Spec Table, DPR guide, and 4+ dynamic FAQs for programmatic pages', () => {
+    const slugsToVerify = [
+      'ntpc-power-project-50',
+      'pidb-industrial-project-1',
+      'invest-india-project-1',
+      'mospi-paimana-infrastructure-project-3-road-transport-highways',
+    ];
+    for (const slug of slugsToVerify) {
+      const opp = opportunityRepository.getBySlug(slug);
+      assert.ok(opp, `Expected opportunity ${slug} to exist`);
+      const enriched = getOpportunityEnrichment(opp);
+      assert.ok(enriched.nodalAgency.agencyName.length > 5);
+      assert.ok(enriched.nodalAgency.officialPortalUrl.startsWith('https://'));
+      assert.ok(enriched.specTable.length >= 6);
+      assert.ok(enriched.dprSteps.length >= 4);
+      assert.ok(enriched.faqs.length >= 4);
+      assert.ok(enriched.faqs.every((f) => f.question.length > 10 && f.answer.length > 25));
+    }
+
+    const inv = investmentRepository.getBySlug('54ec-capital-gain-bonds');
+    assert.ok(inv);
+    const invEnriched = getInvestmentEnrichment(inv);
+    assert.ok(invEnriched.nodalRegulator.officialPortalUrl.startsWith('https://'));
+    assert.ok(invEnriched.specTable.length >= 6);
+    assert.ok(invEnriched.faqs.length >= 4);
   });
 });
 

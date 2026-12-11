@@ -1,25 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { InvestmentScheme } from '../../types';
 import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
+import { investmentSchemeRepository } from '../../infrastructure/repositories/InvestmentRepository';
+import { getSchemeEnrichment } from '../../utils/detailEnrichment';
+import { PRODUCTION_DOMAIN } from '../../utils/seo';
 import {
   Building2,
   CheckCircle2,
   FileText,
   HelpCircle,
   Award,
-  ChevronDown,
-  ChevronUp,
-  AlertCircle,
   Lightbulb,
   Layers,
-  MapPin,
-  Sparkles,
   ShieldCheck,
   Target,
   XCircle,
   AlertTriangle,
-  Globe
+  ExternalLink,
+  ArrowRight,
+  Table2
 } from 'lucide-react';
 
 interface SchemeDetailViewProps {
@@ -27,11 +27,84 @@ interface SchemeDetailViewProps {
 }
 
 export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const enrichment = useMemo(() => getSchemeEnrichment(item), [item]);
 
-  const toggleFaq = (idx: number) => {
-    setOpenFaqIndex(openFaqIndex === idx ? null : idx);
-  };
+  const relatedSchemes = useMemo(() => {
+    const all = investmentSchemeRepository.getAll().filter((s) => s.id !== item.id && s.slug !== item.slug);
+    const sameCat = all.filter((s) => s.category === item.category);
+    const others = all.filter((s) => s.category !== item.category);
+    return [...sameCat, ...others].slice(0, 6);
+  }, [item]);
+
+  useEffect(() => {
+    if (!item) return;
+
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/investment-schemes/${item.slug || item.id}`;
+    const serviceLd = {
+      '@context': 'https://schema.org',
+      '@type': 'GovernmentService',
+      name: item.title,
+      serviceType: item.category || 'Government Investment Scheme',
+      description: item.description || `${item.title} administered by ${enrichment.nodalAgency.agencyName}.`,
+      provider: {
+        '@type': 'GovernmentOrganization',
+        name: enrichment.nodalAgency.agencyName,
+        url: enrichment.nodalAgency.officialPortalUrl,
+      },
+      areaServed: {
+        '@type': 'AdministrativeArea',
+        name: item.coverage || 'India',
+      },
+      url: canonicalUrl,
+    };
+
+    const articleLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${item.title} — Official Guidelines, Incentives & Application Steps`,
+      description: item.description || `${item.title} scheme details.`,
+      author: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi Editorial & Scheme Research Desk',
+        url: PRODUCTION_DOMAIN,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi',
+        url: PRODUCTION_DOMAIN,
+      },
+      dateModified: item.lastVerifiedDate || '2026-12-10',
+      mainEntityOfPage: canonicalUrl,
+    };
+
+    const faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: enrichment.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    };
+
+    const scriptId = 'scheme-detail-jsonld';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify([serviceLd, articleLd, faqLd]);
+
+    return () => {
+      const existing = document.getElementById(scriptId);
+      if (existing) existing.remove();
+    };
+  }, [item, enrichment]);
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -114,6 +187,57 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
         </div>
       </div>
 
+      {/* Official Nodal Agency Box */}
+      <section className="bg-gradient-to-br from-slate-900 via-[#0d2244] to-[#113262] text-white rounded-2xl p-5 sm:p-6 shadow-sm border border-blue-900/60 space-y-3">
+        <div className="inline-flex items-center gap-2 bg-blue-800/60 border border-blue-400/30 px-3 py-1 rounded-full text-xs font-bold text-blue-100">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Official Nodal Ministry &amp; Portal ({enrichment.nodalAgency.shortCode})</span>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-base sm:text-lg font-extrabold text-white">{enrichment.nodalAgency.agencyName}</h2>
+            <p className="text-xs text-blue-100/90 leading-relaxed">{enrichment.nodalAgency.clearanceMechanism}</p>
+          </div>
+          <a
+            href={enrichment.nodalAgency.officialPortalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shrink-0"
+          >
+            <span>Open Official Portal</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </section>
+
+      {/* Scheme Specification Table */}
+      <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+        <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+          <Table2 className="w-5 h-5 text-indigo-600" />
+          <span>Scheme &amp; Incentive Specification Summary</span>
+        </h2>
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <th className="py-3 px-4 font-bold w-1/4">Parameter</th>
+                <th className="py-3 px-4 font-bold w-2/5">Official Specification</th>
+                <th className="py-3 px-4 font-bold">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {enrichment.specTable.map((row, idx) => (
+                <tr key={idx} className="hover:bg-slate-50/60 align-top">
+                  <td className="py-3 px-4 font-bold text-slate-900">{row.parameter}</td>
+                  <td className="py-3 px-4 font-semibold text-indigo-950 leading-relaxed">{row.value}</td>
+                  <td className="py-3 px-4 text-slate-600 leading-relaxed">{row.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Structured Content Architecture */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-xs space-y-6 sm:space-y-8">
         {/* SECTION 1: How to understand this scheme */}
@@ -124,9 +248,8 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
           </h2>
           <div className="p-4 bg-amber-50/50 border border-amber-200/70 rounded-2xl text-xs text-amber-950 leading-relaxed space-y-2">
             <p>
-              {item.howToUnderstand || (
-                `This scheme is an official government investment promotion initiative designed to stimulate capital formation, industrial capacity, and technological modernization in targeted sectors across India. Beneficiaries must satisfy notified eligibility milestones and submit verifiable audit accounts through the designated nodal agency.`
-              )}
+              {item.howToUnderstand ||
+                'This scheme is an official government investment promotion initiative designed to stimulate capital formation, industrial capacity, and technological modernization in targeted sectors across India. Beneficiaries must satisfy notified eligibility milestones and submit verifiable audit accounts through the designated nodal agency.'}
             </p>
           </div>
         </section>
@@ -144,7 +267,7 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
           </section>
         )}
 
-        {/* SECTION 3: Target Beneficiaries (if implementing agency is in parameter grid) */}
+        {/* SECTION 3: Target Beneficiaries */}
         {item.targetBeneficiaries && item.implementingAuthority && (
           <section className="space-y-3 pt-6 border-t border-slate-100">
             <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
@@ -165,12 +288,11 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
           </h2>
           <div className="p-5 bg-emerald-50/60 border border-emerald-200/80 rounded-2xl text-xs text-emerald-950 leading-relaxed space-y-2">
             <p className="font-semibold text-emerald-900">{item.benefits}</p>
-            {item.incentives && (
-              <p className="text-emerald-800">{item.incentives}</p>
-            )}
+            {item.incentives && <p className="text-emerald-800">{item.incentives}</p>}
             {item.financialParameters && (
               <div className="pt-2 border-t border-emerald-200/60 text-emerald-900 font-medium">
-                <strong>Financial Scale &amp; Parameters: </strong>{item.financialParameters}
+                <strong>Financial Scale &amp; Parameters: </strong>
+                {item.financialParameters}
               </div>
             )}
           </div>
@@ -213,7 +335,8 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
           </h2>
           {item.applicationProcess && (
             <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 font-medium">
-              <strong>Application Mode: </strong>{item.applicationProcess}
+              <strong>Application Mode: </strong>
+              {item.applicationProcess}
             </p>
           )}
           <div className="space-y-2">
@@ -222,7 +345,7 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
               'Register your business entity using PAN, GSTIN, and authorized signatory credentials.',
               'Prepare and upload the Detailed Project Report (DPR) along with cost estimates and capex schedules.',
               'Submit statutory compliance certificates, chartered accountant net worth certificates, and bank statements.',
-              'Track application approval through the Project Management Agency (PMA) dashboard.'
+              'Track application approval through the Project Management Agency (PMA) dashboard.',
             ]).map((step, idx) => (
               <div key={idx} className="flex items-start space-x-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-100 text-xs">
                 <span className="w-5 h-5 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-[10px]">
@@ -247,7 +370,7 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
               'Detailed Project Report (DPR) with Technical Feasibility',
               'Audited Balance Sheets for past 3 financial years',
               'Bank Appraisal / Sanction Letter for term loan',
-              'Land Title / Lease Agreement / Industrial Plot Allotment'
+              'Land Title / Lease Agreement / Industrial Plot Allotment',
             ]).map((doc, idx) => (
               <div key={idx} className="flex items-center space-x-2.5 p-3 bg-slate-50 rounded-xl border border-slate-100 text-slate-700">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -293,35 +416,58 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
           </section>
         )}
 
-        {/* SECTION 10: FAQs */}
-        {item.faqs && item.faqs.length > 0 && (
-          <section className="space-y-4 pt-6 border-t border-slate-100">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
-              <HelpCircle className="w-5 h-5 text-indigo-600" />
-              <span>Frequently Asked Questions</span>
-            </h2>
-            <div className="space-y-2.5">
-              {item.faqs.map((faq, idx) => (
-                <div key={idx} className="border border-slate-200 rounded-2xl overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggleFaq(idx)}
-                    className="w-full min-h-[48px] py-3.5 px-4 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <span className="pr-2">{faq.question}</span>
-                    {openFaqIndex === idx ? <ChevronUp className="w-4 h-4 text-indigo-600 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
-                  </button>
-                  {openFaqIndex === idx && (
-                    <div className="p-4 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/50">
-                      {faq.answer}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {/* SECTION 10: 4+ Visible Dynamic FAQs (Always Rendered in Initial DOM + FAQPage JSON-LD) */}
+        <section className="space-y-4 pt-6 border-t border-slate-100">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <HelpCircle className="w-5 h-5 text-indigo-600" />
+            <span>Frequently Asked Questions — {item.title}</span>
+          </h2>
+          <div className="space-y-3">
+            {enrichment.faqs.map((faq, idx) => (
+              <div key={idx} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/60 space-y-1.5">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                  Q{idx + 1}. {faq.question}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
+
+      {/* 6 Related Investment Schemes */}
+      {relatedSchemes.length > 0 && (
+        <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              Related Government Investment Schemes ({relatedSchemes.length})
+            </h2>
+            <a href="/investment-schemes" className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-1">
+              <span>All Investment Schemes</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {relatedSchemes.map((rel) => (
+              <a
+                key={rel.id}
+                href={`/investment-schemes/${rel.slug}`}
+                className="p-4 border border-slate-200/80 rounded-xl hover:border-indigo-300 hover:bg-slate-50 transition flex flex-col justify-between space-y-2"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                    {rel.category || 'Government Scheme'}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 mt-1.5 line-clamp-2">{rel.title}</h3>
+                </div>
+                <span className="text-xs text-slate-500 pt-2 border-t border-slate-100 truncate">
+                  {rel.authority || 'Government of India'}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Official Source Transparency */}
       <SourceTransparencyCard
@@ -334,4 +480,3 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
     </div>
   );
 };
-

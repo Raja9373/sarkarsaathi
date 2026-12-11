@@ -24,6 +24,16 @@ import {
   getHubOgImage,
   PRODUCTION_DOMAIN,
 } from '../src/utils/seo';
+import {
+  getOpportunityEnrichment,
+  getInvestmentEnrichment,
+  getSchemeEnrichment,
+  getTenderEnrichment,
+  NodalAgencyProfile,
+  SpecificationRow,
+  DprStep,
+  EnrichedFaq,
+} from '../src/utils/detailEnrichment';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
@@ -41,6 +51,100 @@ function renderListSection(title: string, items: unknown, ordered: boolean = fal
   const tag = ordered ? 'ol' : 'ul';
   const listClass = ordered ? 'list-decimal' : 'list-disc';
   return `<section class="mt-4"><h2 class="text-lg font-bold text-gray-900 mb-1">${escapeHtml(title)}</h2><${tag} class="${listClass} pl-5 text-sm text-gray-700 space-y-1">${arr.map((entry) => `<li>${escapeHtml(entry)}</li>`).join('')}</${tag}></section>`;
+}
+
+function renderNodalAgencyBox(heading: string, nodal: NodalAgencyProfile): string {
+  return `
+    <section class="mt-5 p-5 bg-indigo-50 rounded-xl border border-indigo-200 space-y-3">
+      <div class="text-xs font-bold uppercase tracking-wide text-indigo-800">${escapeHtml(heading)} · ${escapeHtml(nodal.shortCode)}</div>
+      <h2 class="text-lg font-bold text-gray-900">${escapeHtml(nodal.agencyName)}</h2>
+      <p class="text-xs text-gray-600 font-medium">${escapeHtml(nodal.ministryOrDept)}</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div class="bg-white p-3 rounded-lg border border-indigo-100">
+          <div class="text-xs font-bold text-gray-500 uppercase">Official Government Portal</div>
+          <a href="${escapeHtml(nodal.officialPortalUrl)}" class="text-blue-700 font-bold underline break-all" target="_blank" rel="noopener noreferrer">${escapeHtml(nodal.officialPortalUrl)}</a>
+        </div>
+        <div class="bg-white p-3 rounded-lg border border-indigo-100">
+          <div class="text-xs font-bold text-gray-500 uppercase">Single-Window Clearance Portal</div>
+          <a href="${escapeHtml(nodal.singleWindowUrl)}" class="text-blue-700 font-bold underline break-all" target="_blank" rel="noopener noreferrer">${escapeHtml(nodal.singleWindowName)}</a>
+        </div>
+      </div>
+      <p class="text-sm text-gray-800 leading-relaxed"><strong>Clearance &amp; Approval Mechanism:</strong> ${escapeHtml(nodal.clearanceMechanism)}</p>
+      <p class="text-xs text-gray-600">${escapeHtml(nodal.verificationNote)}</p>
+    </section>`;
+}
+
+function renderSpecTableHtml(heading: string, rows: SpecificationRow[]): string {
+  if (!rows || rows.length === 0) return '';
+  return `
+    <section class="mt-5">
+      <h2 class="text-lg font-bold text-gray-900 mb-2">${escapeHtml(heading)}</h2>
+      <div class="overflow-x-auto border border-gray-200 rounded-xl">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead class="bg-gray-50 text-xs uppercase text-gray-600">
+            <tr>
+              <th class="p-3 border-b border-gray-200 font-bold">Parameter</th>
+              <th class="p-3 border-b border-gray-200 font-bold">Specification &amp; Policy Benchmark</th>
+              <th class="p-3 border-b border-gray-200 font-bold">Regulatory &amp; Compliance Notes</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${rows.map((r) => `
+              <tr>
+                <td class="p-3 font-semibold text-gray-900 align-top">${escapeHtml(r.parameter)}</td>
+                <td class="p-3 font-medium text-emerald-900 align-top">${escapeHtml(r.value)}</td>
+                <td class="p-3 text-gray-700 align-top">${escapeHtml(r.notes)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+function renderDprStepsHtml(title: string, intro: string, steps: DprStep[], checklist: string[]): string {
+  if (!steps || steps.length === 0) return '';
+  return `
+    <section class="mt-5 p-5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+      <h2 class="text-lg font-bold text-gray-900">${escapeHtml(title)}</h2>
+      ${intro ? `<p class="text-sm text-gray-700 leading-relaxed">${escapeHtml(intro)}</p>` : ''}
+      <ol class="list-decimal pl-5 space-y-2 text-sm text-gray-800">
+        ${steps.map((s) => `<li><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.detail)}</li>`).join('')}
+      </ol>
+      ${checklist && checklist.length > 0 ? `
+        <div class="pt-3 border-t border-slate-200">
+          <h3 class="text-sm font-bold text-gray-900 mb-1">Mandatory Documentation &amp; Submission Checklist</h3>
+          <ul class="list-disc pl-5 text-xs text-gray-700 space-y-1">
+            ${checklist.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}
+          </ul>
+        </div>` : ''}
+    </section>`;
+}
+
+function renderEnrichedFaqsHtml(heading: string, faqs: EnrichedFaq[]): string {
+  if (!faqs || faqs.length === 0) return '';
+  return `
+    <section class="mt-6">
+      <h2 class="text-lg font-bold text-gray-900 mb-2">${escapeHtml(heading)}</h2>
+      <div class="space-y-3">
+        ${faqs.map((f) => `<div class="p-4 bg-gray-50 rounded-lg border border-gray-200"><h3 class="font-bold text-sm text-gray-900 mb-1">${escapeHtml(f.question)}</h3><p class="text-sm text-gray-700 leading-relaxed">${escapeHtml(f.answer)}</p></div>`).join('')}
+      </div>
+    </section>`;
+}
+
+function buildFaqSchema(faqs: EnrichedFaq[]): Record<string, any> | null {
+  if (!faqs || faqs.length === 0) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: f.answer,
+      },
+    })),
+  };
 }
 
 function escapeHtml(str: string = ''): string {
@@ -1140,10 +1244,9 @@ function runPrerender(): void {
     const returnVal = inv.expectedReturn || inv.notifiedRate || 'Sovereign Rate';
     const lockVal = inv.lockInPeriod || inv.tenure || 'Statutory Tenure';
     const taxVal = inv.taxTreatment || 'Section 54EC / Section 80C as applicable';
+    const enrichment = getInvestmentEnrichment(inv);
 
-    const faqsHtml = inv.faqs && inv.faqs.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-2">Frequently Asked Questions</h2><div class="space-y-3">${inv.faqs.map(f => `<div class="p-4 bg-gray-50 rounded-lg"><h3 class="font-bold text-sm text-gray-900 mb-1">${escapeHtml(f.question)}</h3><p class="text-xs text-gray-700 leading-relaxed">${escapeHtml(f.answer)}</p></div>`).join('')}</div></section>`
-      : '';
+    const faqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions (Regulatory & Tax Rules)', enrichment.faqs);
 
     const docsHtml = inv.requiredDocuments && inv.requiredDocuments.length > 0
       ? `<section class="mt-4"><h2 class="text-lg font-bold text-gray-900 mb-1">Required Documents (KYC Checklist)</h2><ul class="list-disc pl-5 text-sm text-gray-700 space-y-1">${inv.requiredDocuments.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul></section>`
@@ -1168,7 +1271,7 @@ function runPrerender(): void {
     const siblingInvestments = pickCircularSiblings(
       indexableInvestments,
       idxInIndexable >= 0 ? idxInIndexable : invIdx % Math.max(1, indexableInvestments.length),
-      4,
+      6,
       (x) => x.category === inv.category
     );
     const invGuides = pickRelatedGuides(`${inv.title} ${inv.category || ''} ${inv.description || ''} ${taxVal}`, 2);
@@ -1198,10 +1301,27 @@ function runPrerender(): void {
       url: `${PRODUCTION_DOMAIN}${routePath}`,
       provider: {
         '@type': 'Organization',
-        name: inv.authority || 'Government of India',
+        name: enrichment.nodalRegulator.agencyName,
+        url: enrichment.nodalRegulator.officialPortalUrl,
       },
       feesAndCommissionsSpecification: taxVal,
     };
+    const articleSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Official Subscription Guide`,
+      description: inv.description || `${inv.title} administered by ${enrichment.nodalRegulator.agencyName}.`,
+      mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
+      author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
+      publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
+    };
+    const invFaqSchema = buildFaqSchema(enrichment.faqs);
+    const invSchemas: Array<Record<string, any>> = [
+      financialProductSchema,
+      articleSchema,
+      getInvestmentBreadcrumbSchema('investments', inv.title, slug),
+      ...(invFaqSchema ? [invFaqSchema] : []),
+    ];
 
     writeRouteHtml(templateHtml, {
       routePath,
@@ -1213,7 +1333,7 @@ function runPrerender(): void {
         { name: 'Sovereign Investments', path: '/investments' },
         { name: inv.title, path: routePath },
       ],
-      jsonLd: [financialProductSchema, getInvestmentBreadcrumbSchema('investments', inv.title, slug)],
+      jsonLd: invSchemas,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">Sovereign Investment · ${escapeHtml(inv.riskLevel || 'Low')} Risk · ${escapeHtml(inv.category || 'Government Bond')} · ${escapeHtml(inv.authority || 'Government of India')}</div>
@@ -1232,6 +1352,9 @@ function runPrerender(): void {
             <p>${escapeHtml(taxVal)}</p>
           </div>
 
+          ${renderNodalAgencyBox('Official Regulator & Issuer Portal', enrichment.nodalRegulator)}
+          ${renderSpecTableHtml('Instrument & Tax Specification Matrix', enrichment.specTable)}
+          ${renderDprStepsHtml(enrichment.subscriptionTitle, '', enrichment.subscriptionSteps, enrichment.kycChecklist)}
           ${extraInvSections}
           ${categoryContextHtml}
           ${docsHtml}
@@ -1256,10 +1379,9 @@ function runPrerender(): void {
     const sc = schemes[scIdx];
     const slug = sc.slug || sc.id;
     const routePath = `/investment-schemes/${slug}`;
+    const enrichment = getSchemeEnrichment(sc);
 
-    const faqsHtml = sc.faqs && sc.faqs.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-2">Frequently Asked Questions</h2><div class="space-y-3">${sc.faqs.map(f => `<div class="p-4 bg-gray-50 rounded-lg"><h3 class="font-bold text-sm text-gray-900 mb-1">${escapeHtml(f.question)}</h3><p class="text-xs text-gray-700 leading-relaxed">${escapeHtml(f.answer)}</p></div>`).join('')}</div></section>`
-      : '';
+    const faqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions (Eligibility & Guidelines)', enrichment.faqs);
 
     const docsHtml = sc.requiredDocuments && sc.requiredDocuments.length > 0
       ? `<section class="mt-4"><h2 class="text-lg font-bold text-gray-900 mb-1">Mandatory Required Documents</h2><ul class="list-disc pl-5 text-sm text-gray-700 space-y-1">${sc.requiredDocuments.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul></section>`
@@ -1269,7 +1391,7 @@ function runPrerender(): void {
       ? `<section class="mt-4"><h2 class="text-lg font-bold text-gray-900 mb-1">Step-by-Step Application &amp; Account Opening</h2><ol class="list-decimal pl-5 text-sm text-gray-700 space-y-1">${sc.registrationProcess.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol></section>`
       : (sc.applicationProcess ? `<section class="mt-4"><h2 class="text-lg font-bold text-gray-900 mb-1">Application Procedure</h2><p class="text-sm text-gray-700">${escapeHtml(sc.applicationProcess)}</p></section>` : '');
 
-    const siblingSchemes = pickCircularSiblings(schemes, scIdx, 4, (x) => (x as any).category === (sc as any).category);
+    const siblingSchemes = pickCircularSiblings(schemes, scIdx, 6, (x) => (x as any).category === (sc as any).category);
     const scGuides = pickRelatedGuides(`${sc.title} ${sc.authority || ''} ${sc.description || ''}`, 2);
     const siblingSchemeHtml = renderRelatedLinksSection(
       'Related Government Savings & Institutional Schemes',
@@ -1290,15 +1412,33 @@ function runPrerender(): void {
 
     const schemeSchema = {
       '@context': 'https://schema.org',
-      '@type': 'FinancialProduct',
+      '@type': 'GovernmentService',
       name: sc.title,
-      description: sc.description || `${sc.title} administered by ${sc.authority || 'Government of India'}.`,
+      serviceType: sc.category || 'Government Investment & Incentive Scheme',
+      description: sc.description || `${sc.title} administered by ${enrichment.nodalAgency.agencyName}.`,
       url: `${PRODUCTION_DOMAIN}${routePath}`,
       provider: {
-        '@type': 'Organization',
-        name: sc.authority || 'Ministry of Finance',
+        '@type': 'GovernmentOrganization',
+        name: enrichment.nodalAgency.agencyName,
+        url: enrichment.nodalAgency.officialPortalUrl,
       },
     };
+    const schemeArticleSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${sc.title} (2026) — Official Eligibility, Incentives & Application Guide`,
+      description: sc.description || `${sc.title} administered by ${enrichment.nodalAgency.agencyName}.`,
+      mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
+      author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
+      publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
+    };
+    const scFaqSchema = buildFaqSchema(enrichment.faqs);
+    const scSchemas: Array<Record<string, any>> = [
+      schemeSchema,
+      schemeArticleSchema,
+      getInvestmentBreadcrumbSchema('investment-schemes', sc.title, slug),
+      ...(scFaqSchema ? [scFaqSchema] : []),
+    ];
 
     writeRouteHtml(templateHtml, {
       routePath,
@@ -1310,11 +1450,11 @@ function runPrerender(): void {
         { name: 'Investment Schemes', path: '/investment-schemes' },
         { name: sc.title, path: routePath },
       ],
-      jsonLd: [schemeSchema, getInvestmentBreadcrumbSchema('investment-schemes', sc.title, slug)],
+      jsonLd: scSchemas,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
-          <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Government Small Savings Scheme · ${escapeHtml(sc.authority || 'Ministry of Finance')}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(sc.title)} (2026 Rules &amp; Interest Rates)</h1>
+          <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Government Investment &amp; Savings Scheme · ${escapeHtml(sc.authority || 'Ministry of Finance')}</div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(sc.title)} (2026 Rules &amp; Guidelines)</h1>
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(sc.description || '')}</p>
 
           ${sc.financialParameters ? `
@@ -1322,6 +1462,9 @@ function runPrerender(): void {
             <h2 class="font-bold mb-1">Financial Parameters &amp; Notified Rates</h2>
             <p>${escapeHtml(sc.financialParameters)}</p>
           </div>` : ''}
+
+          ${renderNodalAgencyBox('Official Nodal Ministry & Single-Window Portal', enrichment.nodalAgency)}
+          ${renderSpecTableHtml('Scheme Specification & Compliance Table', enrichment.specTable)}
 
           ${sc.benefits ? `
           <section class="mt-4">
@@ -1342,7 +1485,7 @@ function runPrerender(): void {
           ${scGuideHtml}
 
           <div class="pt-4 border-t border-gray-200 flex flex-wrap gap-4 text-sm font-medium">
-            <a href="/investment-schemes" class="text-blue-700 underline font-bold">← All Small Savings Schemes</a>
+            <a href="/investment-schemes" class="text-blue-700 underline font-bold">← All Investment &amp; Savings Schemes</a>
             <a href="/investments" class="text-blue-700 underline font-bold">54EC Capital Gain Bonds</a>
             <a href="/tools" class="text-blue-700 underline font-bold">Maturity Calculators</a>
             <a href="/guides" class="text-blue-700 underline font-bold">Editorial Handbooks</a>
@@ -1361,7 +1504,7 @@ function runPrerender(): void {
     const hinglishQ = q.translations?.hinglish?.canonical_question || '';
     const hinglishA = q.translations?.hinglish?.detailed_answer || q.translations?.hinglish?.short_answer || '';
 
-    const siblingQuestions = pickCircularSiblings(questions, qIdx, 4, (x) => x.category === q.category);
+    const siblingQuestions = pickCircularSiblings(questions, qIdx, 6, (x) => x.category === q.category);
     const qGuides = pickRelatedGuides(`${q.canonical_question} ${q.category} ${q.subcategory} ${(q.keywords || []).join(' ')}`, 2);
     const siblingQHtml = renderRelatedLinksSection(
       `Related Verified Q&A in ${q.category}`,
@@ -1472,12 +1615,11 @@ function runPrerender(): void {
     const emdVal = tAny.emdAmount || tAny.bidSecurity || 'See DNIT / MSE Exemption';
     const deadline = tAny.submissionDeadline || tAny.closingDate || 'Refer CPPP / GeM Notice';
     const portalUrl = tAny.nitDocumentUrl || tAny.officialDocumentUrl || tAny.officialPortalUrl || tAny.sourceUrl || '#';
+    const enrichment = getTenderEnrichment(t);
 
-    const tenderFaqsHtml = Array.isArray(tAny.faqs) && tAny.faqs.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-2">Tender Participation FAQs</h2><div class="space-y-3">${tAny.faqs.map((f: any) => `<div class="p-4 bg-gray-50 rounded-lg"><h3 class="font-bold text-sm text-gray-900 mb-1">${escapeHtml(f.question)}</h3><p class="text-xs text-gray-700 leading-relaxed">${escapeHtml(f.answer)}</p></div>`).join('')}</div></section>`
-      : '';
+    const tenderFaqsHtml = renderEnrichedFaqsHtml('Tender Participation & Compliance FAQs', enrichment.faqs);
 
-    const siblingTenders = pickCircularSiblings(tenders, tIdx, 4);
+    const siblingTenders = pickCircularSiblings(tenders, tIdx, 6);
     const tGuides = pickRelatedGuides(`gem procurement tender public sector msme ${t.title} ${t.authority || ''}`, 2);
     const siblingTenderHtml = renderRelatedLinksSection(
       'Related Government & PSU Procurement Tenders',
@@ -1498,15 +1640,32 @@ function runPrerender(): void {
 
     const tenderSchema = {
       '@context': 'https://schema.org',
-      '@type': 'WebPage',
+      '@type': 'GovernmentService',
       name: t.title,
+      serviceType: tAny.tenderType || 'Government Public Procurement Tender',
       description: `${t.title} issued by ${t.authority || 'Government Authority'}. Estimated Value: ${tenderVal}.`,
       url: `${PRODUCTION_DOMAIN}${routePath}`,
-      publisher: {
-        '@type': 'Organization',
-        name: t.authority || tAny.procuringAuthority || 'Government of India',
+      provider: {
+        '@type': 'GovernmentOrganization',
+        name: enrichment.nodalPortal.agencyName,
+        url: enrichment.nodalPortal.officialPortalUrl,
       },
     };
+    const tenderArticleSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${t.title} — PSU / Government Tender Notice & Bid Guide`,
+      description: `${t.title} issued by ${t.authority || 'Government Authority'}. Estimated Value: ${tenderVal}.`,
+      mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
+      author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
+      publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
+    };
+    const tenderFaqSchema = buildFaqSchema(enrichment.faqs);
+    const tenderSchemas: Array<Record<string, any>> = [
+      tenderSchema,
+      tenderArticleSchema,
+      ...(tenderFaqSchema ? [tenderFaqSchema] : []),
+    ];
 
     writeRouteHtml(templateHtml, {
       routePath,
@@ -1518,7 +1677,7 @@ function runPrerender(): void {
         { name: 'Public Tenders', path: '/tenders' },
         { name: t.title, path: routePath },
       ],
-      jsonLd: tenderSchema,
+      jsonLd: tenderSchemas,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">${escapeHtml(tAny.tenderType || 'Public Tender')} · ${escapeHtml(tAny.tenderId || tAny.referenceNumber || 'Verified Notice')} · ${escapeHtml(tAny.status || 'OPEN')}</div>
@@ -1530,6 +1689,8 @@ function runPrerender(): void {
             <div><span class="block text-xs font-bold text-gray-500 uppercase">EMD / Bid Security</span><strong class="text-gray-900">${escapeHtml(String(emdVal))}</strong></div>
             <div><span class="block text-xs font-bold text-gray-500 uppercase">Submission Deadline</span><strong class="text-gray-900">${escapeHtml(String(deadline))}</strong></div>
           </div>
+          ${renderNodalAgencyBox('Official e-Procurement & Tender Portal', enrichment.nodalPortal)}
+          ${renderSpecTableHtml('Procurement Specification & Compliance Table', enrichment.specTable)}
           ${tAny.scopeOfWork ? renderListSection('Scope of Work & Technical Procurement', tAny.scopeOfWork) : ''}
           ${tAny.eligibilityCriteria || tAny.eligibility ? renderListSection('Bidder Eligibility & Technical Qualifications', tAny.eligibilityCriteria || tAny.eligibility) : ''}
           ${tAny.requiredDocuments || tAny.documentsRequired ? renderListSection('Mandatory Cover-1 & Cover-2 Bid Documents', tAny.requiredDocuments || tAny.documentsRequired) : ''}
@@ -1971,8 +2132,13 @@ function runPrerender(): void {
     generatedCount++;
   }
 
-  // 8. All Curated Indexable Opportunities (in sitemap.xml) + Legacy GSC Slugs marked noindex, follow
+  // 8. All Curated Indexable Opportunities (in sitemap.xml) + High-Priority GSC Programmatic Slugs (all index, follow & fully enriched)
   const priorityOppSlugs = new Set([
+    'ntpc-power-project-50',
+    'pidb-industrial-project-1',
+    'invest-india-project-1',
+    'mospi-paimana-infrastructure-project-3-road-transport-highways',
+    'pharma-infrastructure-project-19',
     'haryana-industrial-investment-project-79',
     'gidc-infrastructure-project-10',
     'mospi-paimana-infrastructure-project-689-coal',
@@ -1983,10 +2149,10 @@ function runPrerender(): void {
     'state-energy-infrastructure-project-85',
   ]);
   const indexableOpportunities = curatedOpportunities;
-  const legacyNoIndexOpportunities = opportunities.filter(
+  const priorityProgrammaticOpportunities = opportunities.filter(
     (o) => priorityOppSlugs.has(o.slug) && !isIndexableOpportunity(o)
   );
-  const targetOpportunities = [...indexableOpportunities, ...legacyNoIndexOpportunities];
+  const targetOpportunities = [...indexableOpportunities, ...priorityProgrammaticOpportunities];
 
   const seenOpps = new Set<string>();
   for (let oppIdx = 0; oppIdx < targetOpportunities.length; oppIdx++) {
@@ -2002,10 +2168,9 @@ function runPrerender(): void {
     const sectorVal = [opp.sector, opp.subSector].filter(Boolean).join(' · ') || 'Innovation & Development';
     const authorityVal = opp.authority || oppAny.implementingAgency || 'Government of India';
     const routePath = `/opportunities/${slug}`;
+    const enrichment = getOpportunityEnrichment(opp);
 
-    const oppFaqsHtml = Array.isArray(oppAny.faqs) && oppAny.faqs.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-2">Frequently Asked Questions</h2><div class="space-y-3">${oppAny.faqs.map((f: any) => `<div class="p-4 bg-gray-50 rounded-lg border border-gray-200"><h3 class="font-bold text-sm text-gray-900 mb-1">${escapeHtml(f.question)}</h3><p class="text-sm text-gray-700 leading-relaxed">${escapeHtml(f.answer)}</p></div>`).join('')}</div></section>`
-      : '';
+    const oppFaqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions (Clearances, Incentives & DPR)', enrichment.faqs);
 
     const richSections = [
       oppAny.projectDescription ? renderListSection('Program Overview & Statutory Objective', oppAny.projectDescription) : '',
@@ -2022,11 +2187,17 @@ function runPrerender(): void {
 
     const curatedIdx = curatedOpportunities.findIndex((c) => (c.slug || c.id) === slug);
     const siblingOpps = isIndexed && curatedIdx !== -1
-      ? pickCircularSiblings(curatedOpportunities, curatedIdx, 4, (x) => x.sector === opp.sector)
-      : curatedOpportunities.slice(0, 4);
+      ? pickCircularSiblings(curatedOpportunities, curatedIdx, 6, (x) => x.state === opp.state || x.sector === opp.sector)
+      : pickCircularSiblings(
+          opportunities.filter((o) => (o.slug || o.id) !== slug && (o.state === opp.state || o.sector === opp.sector)).length >= 6
+            ? opportunities.filter((o) => (o.slug || o.id) !== slug && (o.state === opp.state || o.sector === opp.sector))
+            : curatedOpportunities,
+          oppIdx % Math.max(1, curatedOpportunities.length),
+          6
+        );
     const oppGuides = pickRelatedGuides(`${opp.title} ${sectorVal} ${authorityVal} ${opp.description || ''}`, 2);
     const siblingOppHtml = renderRelatedLinksSection(
-      'Related Curated National Grants & Innovation Programs',
+      `Related Opportunities in ${enrichment.displayState} &amp; ${enrichment.displaySector}`,
       siblingOpps.map((so) => ({
         href: `/opportunities/${so.slug || so.id}`,
         label: so.title,
@@ -2046,33 +2217,53 @@ function runPrerender(): void {
       '@context': 'https://schema.org',
       '@type': 'GovernmentService',
       name: opp.title,
-      serviceType: oppAny.opportunityType || 'Government Grant / Fellowship',
-      description: opp.description || `${opp.title} administered by ${authorityVal}.`,
+      serviceType: oppAny.opportunityType || `${enrichment.displaySector} Government Opportunity`,
+      description: opp.description || `${opp.title} administered by ${enrichment.nodalAgency.agencyName}.`,
       url: `${PRODUCTION_DOMAIN}${routePath}`,
       provider: {
         '@type': 'GovernmentOrganization',
-        name: authorityVal,
+        name: enrichment.nodalAgency.agencyName,
+        url: enrichment.nodalAgency.officialPortalUrl,
       },
       areaServed: {
         '@type': 'AdministrativeArea',
-        name: opp.state || 'India',
+        name: enrichment.displayState,
       },
     };
+    const oppArticleSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${opp.title} (${enrichment.displayState}) — Nodal Agency, Incentives & DPR Guide`,
+      description: `${opp.title} (${enrichment.displaySector}): Nodal agency ${enrichment.nodalAgency.agencyName}, capital outlay & incentives, and step-by-step DPR submission guide.`,
+      mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
+      author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
+      publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
+    };
+    const oppFaqSchema = buildFaqSchema(enrichment.faqs);
+    const oppSchemas: Array<Record<string, any>> = [
+      oppSchema,
+      oppArticleSchema,
+      ...(oppFaqSchema ? [oppFaqSchema] : []),
+    ];
+
+    const stateSlugMatch = opp.state && !/^all india/i.test(opp.state)
+      ? opp.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+      : '';
 
     writeRouteHtml(templateHtml, {
       routePath,
-      title: `${opp.title} (${opp.state || 'India'}) — Grant Details, Eligibility & Official Portal | SarkarSaathi`,
-      description: `${opp.title} (${sectorVal}): Nodal Authority: ${authorityVal}. Funding / Outlay: ${cost}. Check eligibility criteria, required documents, and official application steps.`,
+      title: `${opp.title} (${enrichment.displayState}) — Nodal Agency, Incentives & DPR Guide | SarkarSaathi`,
+      description: `${opp.title} (${enrichment.displaySector}): Nodal Agency ${enrichment.nodalAgency.shortCode}. Outlay: ${cost}. Check industrial policy incentives, single-window portal & DPR steps.`,
       ogType: 'article',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Opportunities', path: '/opportunities' },
         { name: opp.title, path: routePath },
       ],
-      jsonLd: oppSchema,
+      jsonLd: oppSchemas,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
-          <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">${escapeHtml(oppAny.opportunityType || 'Government Grant / Call')} · ${escapeHtml(sectorVal)} · ${escapeHtml(statusVal)}</div>
+          <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">${escapeHtml(oppAny.opportunityType || 'Government Opportunity')} · ${escapeHtml(sectorVal)} · ${escapeHtml(statusVal)}</div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(opp.title)}</h1>
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(opp.description || '')}</p>
 
@@ -2083,19 +2274,23 @@ function runPrerender(): void {
             <div><span class="block text-xs font-bold text-gray-500 uppercase">Timeline / Status</span><strong class="text-gray-900">${escapeHtml(oppAny.timeline || oppAny.deadline || statusVal)}</strong></div>
           </div>
 
+          ${renderNodalAgencyBox('Official Nodal Agency & Single-Window Portal', enrichment.nodalAgency)}
+          ${renderSpecTableHtml('Project & Sector Specification Matrix', enrichment.specTable)}
+          ${renderDprStepsHtml(enrichment.dprGuideTitle, enrichment.dprIntro, enrichment.dprSteps, enrichment.dprChecklist)}
           ${richSections}
           ${oppFaqsHtml}
 
           <div class="p-4 bg-blue-50 rounded-xl border border-blue-200 text-sm">
             <span class="font-bold text-blue-900">Official Source Citation: </span>
-            <a href="${escapeHtml(opp.sourceUrl || '#')}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(opp.sourceAuthority || opp.sourceName || authorityVal)}</a>
+            <a href="${escapeHtml(opp.sourceUrl || enrichment.nodalAgency.officialPortalUrl)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(opp.sourceAuthority || opp.sourceName || enrichment.nodalAgency.agencyName)}</a>
           </div>
 
           ${siblingOppHtml}
           ${oppGuideHtml}
 
           <div class="pt-4 border-t border-gray-200 flex flex-wrap gap-4 text-sm font-medium">
-            <a href="/opportunities" class="text-blue-700 underline font-bold">← All Curated National Grants</a>
+            <a href="/opportunities" class="text-blue-700 underline font-bold">← All Opportunities &amp; National Grants</a>
+            ${stateSlugMatch ? `<a href="/opportunities/state/${escapeHtml(stateSlugMatch)}" class="text-blue-700 underline font-bold">${escapeHtml(enrichment.displayState)} Opportunities Hub</a>` : ''}
             <a href="/guides" class="text-blue-700 underline font-bold">In-Depth Editorial Handbooks</a>
             <a href="/subsidies" class="text-blue-700 underline font-bold">Subsidies Directory</a>
             <a href="/tenders" class="text-blue-700 underline font-bold">Public Tenders</a>

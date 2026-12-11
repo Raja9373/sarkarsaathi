@@ -290,7 +290,18 @@ export function SubsidyHubView({ onNavigate }: SubsidyHubProps) {
                   </div>
                 </div>
 
-                <h3 className="text-lg font-bold text-slate-900 mb-2">{item.title}</h3>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">
+                  <a
+                    href={`/subsidies/${item.slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate('/subsidies', item.slug);
+                    }}
+                    className="hover:text-emerald-700 transition"
+                  >
+                    {item.title}
+                  </a>
+                </h3>
                 <p className="text-slate-600 text-sm mb-4 line-clamp-3">{item.description}</p>
 
                 {/* Key Benefit Highlights */}
@@ -312,12 +323,16 @@ export function SubsidyHubView({ onNavigate }: SubsidyHubProps) {
                   <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px]">{item.officialSource || 'gov.in'}</span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <button
-                    onClick={() => onNavigate('/subsidies', item.slug)}
-                    className="flex-1 py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition"
+                  <a
+                    href={`/subsidies/${item.slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate('/subsidies', item.slug);
+                    }}
+                    className="flex-1 py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition text-center"
                   >
-                    View Details & Eligibility
-                  </button>
+                    View Details &amp; Eligibility
+                  </a>
                   {item.applicationUrl && (
                     <a
                       href={item.applicationUrl}

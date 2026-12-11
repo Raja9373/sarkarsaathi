@@ -1253,7 +1253,18 @@ export function GenericHubView({
                   </div>
                 </div>
 
-                <h3 className="text-base sm:text-lg md:text-xl font-bold text-slate-900 mb-2 leading-snug sm:leading-normal">{item.title}</h3>
+                <h3 className="text-base sm:text-lg md:text-xl font-bold text-slate-900 mb-2 leading-snug sm:leading-normal">
+                  <a
+                    href={`/${type}/${item.slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(`/${type}/${item.slug}`);
+                    }}
+                    className="hover:text-indigo-700 transition"
+                  >
+                    {item.title}
+                  </a>
+                </h3>
                 <p className="text-slate-600 text-xs sm:text-sm mb-4 line-clamp-3 leading-relaxed">{item.description}</p>
 
                 {/* Additional Key Metrics if available */}
@@ -1285,12 +1296,16 @@ export function GenericHubView({
                   <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px] shrink-0 font-mono">{item.sourceAuthority}</span>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
-                  <button
-                    onClick={() => onNavigate(`/${type}/${item.slug}`)}
+                  <a
+                    href={`/${type}/${item.slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(`/${type}/${item.slug}`);
+                    }}
                     className="w-full sm:flex-1 min-h-[48px] sm:min-h-[44px] py-3 sm:py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center cursor-pointer shadow-2xs"
                   >
                     View Details
-                  </button>
+                  </a>
                   <a
                     href={item.sourceUrl}
                     target="_blank"

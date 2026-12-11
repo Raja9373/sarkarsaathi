@@ -58,6 +58,21 @@
       "permanent": true
     },
     {
+      "source": "/:path([^/]+)\\.html",
+      "destination": "/:path",
+      "permanent": true
+    },
+    {
+      "source": "/:section(opportunities|subsidies|investments|investment-schemes|tenders|questions|guides|news|official-sources)/:prefix(.*)---:suffix(.*)",
+      "destination": "/:section/:prefix-:suffix",
+      "permanent": true
+    },
+    {
+      "source": "/:section(opportunities|subsidies|investments|investment-schemes|tenders|questions|guides|news|official-sources)/:prefix(.*)--:suffix(.*)",
+      "destination": "/:section/:prefix-:suffix",
+      "permanent": true
+    },
+    {
       "source": "/dadra-nagar-haveli-daman-diu/:service*",
       "destination": "/opportunities/state/dadra-nagar-haveli-and-daman-diu",
       "permanent": true
@@ -270,7 +285,8 @@
       "source": "/sitemap(.*)\\.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+        { "key": "Cache-Control", "value": "public, max-age=3600" },
+        { "key": "X-Robots-Tag", "value": "noindex, follow" }
       ]
     },
     {

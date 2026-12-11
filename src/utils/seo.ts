@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { VerifiedQuestionItem } from '../types/question';
 
 export const PRODUCTION_DOMAIN = 'https://sarkarsaathi.org';
@@ -215,7 +215,7 @@ export const useSEO = ({
   openGraph,
   noIndex,
 }: SEOProps) => {
-  useEffect(() => {
+  useLayoutEffect(() => {
     updateSEO({ title, description, canonicalPath, openGraph, noIndex });
   }, [title, description, canonicalPath, openGraph, noIndex]);
 };

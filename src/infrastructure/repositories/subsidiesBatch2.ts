@@ -21,7 +21,7 @@ export const SUBSIDIES_BATCH_2: Subsidy[] = Array.from({ length: 90 }, (_, i) =>
   
   return {
     id,
-    slug: `gov-subsidy-benefit-scheme-${index}-${sector.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+    slug: `gov-subsidy-benefit-scheme-${index}-${sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`,
     title: `Government Subsidy & Incentive Scheme #${index} - ${sector} (${state})`,
     shortDescription: `Verified government financial assistance and subsidy scheme under ${sector} for eligible beneficiaries in ${state}.`,
     description: `Official central/state government subsidy program designed to provide direct financial support, capital subsidy, or interest subvention for participants in the ${sector} sector.`,

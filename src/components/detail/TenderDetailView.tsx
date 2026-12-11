@@ -1,28 +1,25 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Tender } from '../../types';
-import { useSEO } from '../../utils/seo';
+import { PRODUCTION_DOMAIN, useSEO } from '../../utils/seo';
 import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
+import { tenderRepository } from '../../infrastructure/repositories/InvestmentRepository';
+import { getTenderEnrichment } from '../../utils/detailEnrichment';
 import {
   FileText,
   Calendar,
   Clock,
-  Building2,
-  MapPin,
-  Tag,
   AlertCircle,
   Lightbulb,
   CheckCircle2,
   ShieldCheck,
-  BadgePercent,
-  Download,
   ExternalLink,
   HelpCircle,
   Briefcase,
   DollarSign,
-  Layers,
-  ChevronRight,
-  Landmark
+  Landmark,
+  ArrowRight,
+  Table2
 } from 'lucide-react';
 
 interface TenderDetailViewProps {
@@ -30,69 +27,108 @@ interface TenderDetailViewProps {
 }
 
 export const TenderDetailView: React.FC<TenderDetailViewProps> = ({ item }) => {
+  const enrichment = useMemo(() => getTenderEnrichment(item), [item]);
+  const slug = item.slug || item.tenderId || item.referenceNumber || item.id;
+  const canonicalPath = `/tenders/${slug}`;
+  const canonicalUrl = `${PRODUCTION_DOMAIN}${canonicalPath}`;
+
+  const relatedTenders = useMemo(() => {
+    const all = tenderRepository.getAll().filter((t) => t.id !== item.id && t.slug !== item.slug);
+    const sameStateOrAuth = all.filter((t) => (item.state && t.state === item.state) || (item.authority && t.authority === item.authority));
+    const others = all.filter((t) => !sameStateOrAuth.includes(t));
+    return [...sameStateOrAuth, ...others].slice(0, 6);
+  }, [item]);
+
   const title = `${item.title} | Tender ${item.tenderId || item.referenceNumber || ''} | SarkarSaathi`;
   const description = item.description?.substring(0, 155) || 'Verified public procurement tender notice on SarkarSaathi.';
-  
+
   useSEO({
     title,
     description,
-    canonicalPath: `/tenders/${item.slug || item.tenderId || item.referenceNumber}`,
+    canonicalPath,
     openGraph: {
       title,
       description,
-      url: `/tenders/${item.slug || item.tenderId || item.referenceNumber}`,
-      type: 'website'
+      url: canonicalUrl,
+      type: 'article'
     }
   });
 
   useEffect(() => {
     if (!item) return;
 
-    // 5. JSON-LD Schema (GovernmentService)
     const scriptId = 'tender-json-ld';
-    let script = document.getElementById(scriptId) as HTMLScriptElement;
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
     if (!script) {
       script = document.createElement('script');
       script.id = scriptId;
       script.type = 'application/ld+json';
       document.head.appendChild(script);
     }
-    
-    const jsonLd = {
-      "@context": "https://schema.org",
-      "@type": "GovernmentService",
-      "name": item.title,
-      "description": item.description?.substring(0, 155),
-      "provider": {
-        "@type": "GovernmentOrganization",
-        "name": item.procuringAuthority || item.authority || "Government of India"
-      },
-      "url": window.location.href,
-      "identifier": item.tenderId || item.referenceNumber
-    };
-    script.textContent = JSON.stringify(jsonLd);
 
-    // 6. JSON-LD BreadcrumbList
-    const breadcrumbScriptId = 'tender-breadcrumb-json-ld';
-    let breadcrumbScript = document.getElementById(breadcrumbScriptId) as HTMLScriptElement;
-    if (!breadcrumbScript) {
-      breadcrumbScript = document.createElement('script');
-      breadcrumbScript.id = breadcrumbScriptId;
-      breadcrumbScript.type = 'application/ld+json';
-      document.head.appendChild(breadcrumbScript);
-    }
-    
-    const breadcrumbJsonLd = {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "Home", "item": window.location.origin},
-        {"@type": "ListItem", "position": 2, "name": "Tenders", "item": `${window.location.origin}/tenders`},
-        {"@type": "ListItem", "position": 3, "name": item.title, "item": window.location.href}
-      ]
+    const govServiceLd = {
+      '@context': 'https://schema.org',
+      '@type': 'GovernmentService',
+      name: item.title,
+      description: item.description?.substring(0, 160),
+      provider: {
+        '@type': 'GovernmentOrganization',
+        name: item.procuringAuthority || item.authority || 'Government of India',
+        url: enrichment.nodalPortal.officialPortalUrl,
+      },
+      url: canonicalUrl,
+      identifier: item.tenderId || item.referenceNumber,
     };
-    breadcrumbScript.textContent = JSON.stringify(breadcrumbJsonLd);
-  }, [item]);
+
+    const articleLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${item.title} — Official Tender Notice, EMD & Bid Checklist`,
+      description: item.description?.substring(0, 160),
+      author: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi Public Procurement Research Desk',
+        url: PRODUCTION_DOMAIN,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi',
+        url: PRODUCTION_DOMAIN,
+      },
+      dateModified: item.lastVerifiedDate || item.sourceVerificationDate || '2026-12-10',
+      mainEntityOfPage: canonicalUrl,
+    };
+
+    const breadcrumbJsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${PRODUCTION_DOMAIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Tenders', item: `${PRODUCTION_DOMAIN}/tenders` },
+        { '@type': 'ListItem', position: 3, name: item.title, item: canonicalUrl },
+      ],
+    };
+
+    const faqJsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: enrichment.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    };
+
+    script.textContent = JSON.stringify([govServiceLd, articleLd, breadcrumbJsonLd, faqJsonLd]);
+
+    return () => {
+      document.getElementById(scriptId)?.remove();
+      document.getElementById('tender-breadcrumb-json-ld')?.remove();
+    };
+  }, [item, canonicalUrl, enrichment]);
 
   return (
     <div className="space-y-8">
@@ -221,6 +257,56 @@ export const TenderDetailView: React.FC<TenderDetailViewProps> = ({ item }) => {
           )}
         </div>
       </div>
+
+      {/* Official e-Procurement Portal Box & Specification Summary */}
+      <section className="bg-gradient-to-br from-slate-900 via-[#0d2244] to-[#113262] text-white rounded-2xl p-5 sm:p-6 shadow-sm border border-blue-900/60 space-y-3">
+        <div className="inline-flex items-center gap-2 bg-blue-800/60 border border-blue-400/30 px-3 py-1 rounded-full text-xs font-bold text-blue-100">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Official Procurement Authority &amp; Portal ({enrichment.nodalPortal.shortCode})</span>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-base sm:text-lg font-extrabold text-white">{enrichment.nodalPortal.agencyName}</h2>
+            <p className="text-xs text-blue-100/90 leading-relaxed">{enrichment.nodalPortal.clearanceMechanism}</p>
+          </div>
+          <a
+            href={enrichment.nodalPortal.officialPortalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shrink-0"
+          >
+            <span>Open Procurement Portal</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </section>
+
+      <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+        <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+          <Table2 className="w-5 h-5 text-indigo-600" />
+          <span>Procurement Specification Summary</span>
+        </h2>
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <th className="py-3 px-4 font-bold w-1/4">Parameter</th>
+                <th className="py-3 px-4 font-bold w-2/5">Official Tender Specification</th>
+                <th className="py-3 px-4 font-bold">Compliance Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {enrichment.specTable.map((row, idx) => (
+                <tr key={idx} className="hover:bg-slate-50/60 align-top">
+                  <td className="py-3 px-4 font-bold text-slate-900">{row.parameter}</td>
+                  <td className="py-3 px-4 font-semibold text-indigo-950 leading-relaxed">{row.value}</td>
+                  <td className="py-3 px-4 text-slate-600 leading-relaxed">{row.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Structured Content Architecture */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-8">
@@ -423,29 +509,23 @@ export const TenderDetailView: React.FC<TenderDetailViewProps> = ({ item }) => {
           )}
         </section>
 
-        {/* SECTION 7: Frequently Asked Questions */}
-        {item.faqs && item.faqs.length > 0 && (
-          <section className="space-y-4 pt-6 border-t border-slate-100">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
-              <HelpCircle className="w-5 h-5 text-indigo-600" />
-              <span>Procurement Clarifications &amp; FAQs</span>
-            </h2>
-            <div className="space-y-3">
-              {item.faqs.map((faq, idx) => (
-                <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-xs space-y-1.5">
-                  <span className="font-bold text-slate-900 block flex items-center space-x-1.5">
-                    <span className="text-indigo-600 font-extrabold">Q:</span>
-                    <span>{faq.question}</span>
-                  </span>
-                  <p className="text-slate-700 pl-4 leading-relaxed">
-                    <span className="font-semibold text-slate-900">A: </span>
-                    {faq.answer}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {/* SECTION 7: 4+ Visible Dynamic Procurement Clarifications & FAQs (Matches FAQPage JSON-LD) */}
+        <section className="space-y-4 pt-6 border-t border-slate-100">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <HelpCircle className="w-5 h-5 text-indigo-600" />
+            <span>Procurement Clarifications &amp; FAQs</span>
+          </h2>
+          <div className="space-y-3">
+            {enrichment.faqs.map((faq, idx) => (
+              <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs sm:text-sm space-y-1.5">
+                <h3 className="font-bold text-slate-900 leading-snug">
+                  Q{idx + 1}. {faq.question}
+                </h3>
+                <p className="text-slate-700 leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* SECTION 8: Where to Find / Submit Government Tenders Guidance */}
         <section className="space-y-5 pt-6 border-t border-slate-100">
@@ -603,6 +683,41 @@ export const TenderDetailView: React.FC<TenderDetailViewProps> = ({ item }) => {
           </div>
         </section>
       </div>
+
+      {/* 6 Related Government & PSU Tenders */}
+      {relatedTenders.length > 0 && (
+        <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              Related Government &amp; PSU Tenders ({relatedTenders.length})
+            </h2>
+            <a href="/tenders" className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-1">
+              <span>All Public Tenders</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {relatedTenders.map((rel) => (
+              <a
+                key={rel.id}
+                href={`/tenders/${rel.slug || rel.id}`}
+                className="p-4 border border-slate-200/80 rounded-xl hover:border-indigo-300 hover:bg-slate-50 transition flex flex-col justify-between space-y-2"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                    {rel.tenderType || rel.category || 'Open Tender'}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 mt-1.5 line-clamp-2">{rel.title}</h3>
+                </div>
+                <div className="text-xs text-slate-600 pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="truncate font-semibold text-emerald-700">{rel.tenderValue || rel.estimatedValue || 'Check NIT'}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Official Source Transparency */}
       <SourceTransparencyCard

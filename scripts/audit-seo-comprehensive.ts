@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { opportunityRepository } from '../src/infrastructure/repositories/InvestmentRepository';
+import { subsidyRepository } from '../src/infrastructure/repositories/SubsidyRepository';
 
 interface AuditResult {
   name: string;
@@ -206,12 +208,29 @@ if (!fs.existsSync(DIST_DIR)) {
     Array.isArray(h.headers) &&
     h.headers.some((kv: any) => kv.key === 'X-Robots-Tag' && String(kv.value).toLowerCase().includes('noindex'))
   );
+  const sitemapNoindexRules = noindexHeaderRules.filter((h: any) => /sitemap/i.test(String(h.source || '')));
+  const webpageNoindexRules = noindexHeaderRules.filter((h: any) => !/sitemap/i.test(String(h.source || '')));
   check(
-    'Zero X-Robots-Tag Noindex HTTP Headers in vercel.json',
-    noindexHeaderRules.length === 0,
-    noindexHeaderRules.length === 0
-      ? '0 X-Robots-Tag: noindex headers present in vercel.json'
-      : `Found unintended X-Robots-Tag noindex headers on: ${noindexHeaderRules.map((h: any) => h.source).join(', ')}`
+    'X-Robots-Tag Noindex Restricted Strictly to sitemap.xml (Zero Webpage Noindex Headers)',
+    sitemapNoindexRules.length >= 1 && webpageNoindexRules.length === 0,
+    sitemapNoindexRules.length >= 1 && webpageNoindexRules.length === 0
+      ? `X-Robots-Tag: noindex active on ${sitemapNoindexRules.map((h: any) => h.source).join(', ')}; 0 webpage routes have X-Robots-Tag: noindex`
+      : `Sitemap rules=${sitemapNoindexRules.length}; unintended webpage noindex headers: ${webpageNoindexRules.map((h: any) => h.source).join(', ')}`
+  );
+
+  // Verify 301 permanent redirects for legacy ---/-- slugs and wildcard .html routes
+  const hasTripleHyphenRedirect = (vercelCfg.redirects || []).some(
+    (r: any) => Boolean(r.permanent) && String(r.source || '').includes('---')
+  );
+  const hasWildcardHtmlRedirect = (vercelCfg.redirects || []).some(
+    (r: any) => Boolean(r.permanent) && String(r.source || '').includes('\\.html')
+  );
+  const badOppSlugs = opportunityRepository.getAll().filter((o) => /--/.test(o.slug || ''));
+  const badSubSlugs = subsidyRepository.getAll().filter((s) => /--/.test(s.slug || ''));
+  check(
+    'Clean Single-Hyphen Slugs + 301 Redirects for Legacy --- and .html Paths',
+    hasTripleHyphenRedirect && hasWildcardHtmlRedirect && badOppSlugs.length === 0 && badSubSlugs.length === 0,
+    `301 --- redirect=${hasTripleHyphenRedirect}, wildcard .html redirect=${hasWildcardHtmlRedirect}, double/triple-hyphen slugs remaining: opps=${badOppSlugs.length}, subs=${badSubSlugs.length}`
   );
 
   // Check thin-content prevention on all key hub static HTML files & sector parity
@@ -558,6 +577,56 @@ if (!fs.existsSync(DIST_DIR)) {
     indexabilityFailures.length === 0 && guideUrls.length >= 18
       ? `All ${restoredPublicPaths.length} sampled previously-noindexed investment/portal pages now render index, follow + canonical + sitemap entry & ${guideUrls.length} editorial handbooks published`
       : `Issues: ${indexabilityFailures.join('; ')} | guides=${guideUrls.length}`
+  );
+
+  // Verify programmatic GSC opportunity & investment detail pages have full editorial enrichment + FAQPage + Article JSON-LD
+  const enrichedCheckPaths = [
+    'opportunities/ntpc-power-project-50',
+    'opportunities/pidb-industrial-project-1',
+    'opportunities/invest-india-project-1',
+    'opportunities/mospi-paimana-infrastructure-project-3-road-transport-highways',
+    'investments/54ec-capital-gain-bonds',
+  ];
+  const enrichmentFailures: string[] = [];
+  for (const rel of enrichedCheckPaths) {
+    const f = path.join(DIST_DIR, rel, 'index.html');
+    if (!fs.existsSync(f)) {
+      enrichmentFailures.push(`${rel} (missing static HTML)`);
+      continue;
+    }
+    const html = fs.readFileSync(f, 'utf8');
+    const faqSchemaCount = (html.match(/"FAQPage"/g) || []).length;
+    const hasTable = html.includes('<table');
+    const hasArticleSchema = html.includes('"@type":"Article"');
+    const hasCanonical = html.includes(`rel="canonical" href="https://sarkarsaathi.org/${rel}"`);
+    const hasIndexFollow = html.includes('content="index, follow') && !html.includes('content="noindex');
+    const hasNodalPortal = html.includes('Official Government Portal') || html.includes('Single-Window Clearance Portal');
+    if (!hasTable || !hasArticleSchema || faqSchemaCount !== 1 || !hasCanonical || !hasIndexFollow || !hasNodalPortal) {
+      enrichmentFailures.push(
+        `${rel} (table=${hasTable}, article=${hasArticleSchema}, faqSchemas=${faqSchemaCount}, canonical=${hasCanonical}, indexFollow=${hasIndexFollow}, nodal=${hasNodalPortal})`
+      );
+    }
+  }
+  check(
+    'Programmatic Detail Pages Render Enriched Nodal Agency, Spec Table, DPR Guide & Single FAQPage JSON-LD',
+    enrichmentFailures.length === 0,
+    enrichmentFailures.length === 0
+      ? `All ${enrichedCheckPaths.length} sampled programmatic opportunity & investment pages contain Nodal Portal Box, Spec Table, Article + single FAQPage JSON-LD, and index, follow`
+      : `Enrichment gaps: ${enrichmentFailures.join('; ')}`
+  );
+
+  // Verify hub components render real crawlable <a href> links for child cards
+  const hubsSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'Hubs.tsx'), 'utf8');
+  const subsidyViewsSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'SubsidyViews.tsx'), 'utf8');
+  const hubsCrawlable =
+    hubsSrc.includes('href={`/${type}/${item.slug}`}') &&
+    subsidyViewsSrc.includes('href={`/subsidies/${item.slug}`}');
+  check(
+    'Hub Listing Cards Render Crawlable <a href> Links',
+    hubsCrawlable,
+    hubsCrawlable
+      ? 'GenericHubView and SubsidyHubView both render crawlable <a href> anchors for detail pages'
+      : 'Missing crawlable <a href> links in Hubs.tsx or SubsidyViews.tsx'
   );
 }
 

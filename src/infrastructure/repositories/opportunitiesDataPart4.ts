@@ -22,7 +22,7 @@ export const opportunitiesDataPart4: Opportunity[] = Array.from({ length: 1775 }
     id: `paimana-proj-${index}`,
     projectId,
     title: `MoSPI PAIMANA Monitored Infrastructure Project #${index} - ${sector} Sector (${state})`,
-    slug: `mospi-paimana-infrastructure-project-${index}-${sector.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+    slug: `mospi-paimana-infrastructure-project-${index}-${sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`,
     description: `Government-monitored infrastructure project monitored via MoSPI PAIMANA (Project Assessment Infrastructure Monitoring and Analytics for Nation-Building) July 2026 Flash Report (Table 6 - All Ongoing Projects).`,
     projectDescription: `Official central sector infrastructure project monitored under MoSPI PAIMANA system, costing ₹150 Crore and above, tracking physical and financial progress across the ${sector} sector in ${state}.`,
     opportunityDescription: `Monitored by the Ministry of Statistics and Programme Implementation (MoSPI) to ensure timely project delivery, milestone tracking, and resolution of bottlenecks.`,

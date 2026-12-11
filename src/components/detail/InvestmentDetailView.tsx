@@ -1,33 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Investment } from '../../types';
 import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
 import { DetailCalculator } from './DetailCalculator';
 import { editorialGuides } from '../../data/editorialGuidesData';
+import { investmentRepository } from '../../infrastructure/repositories/InvestmentRepository';
+import { getInvestmentEnrichment } from '../../utils/detailEnrichment';
+import { PRODUCTION_DOMAIN } from '../../utils/seo';
 import {
   BookOpen,
   Building2,
   Calendar,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   FileText,
   HelpCircle,
   Lock,
-  Percent,
   Shield,
   ShieldCheck,
   TrendingUp,
   AlertTriangle,
   ArrowRight,
   ExternalLink,
-  Coins,
   BadgeIndianRupee,
   Layers,
   Sparkles,
-  Info,
   LogOut,
-  Landmark
+  Table2
 } from 'lucide-react';
 
 interface InvestmentDetailViewProps {
@@ -36,16 +34,85 @@ interface InvestmentDetailViewProps {
 }
 
 export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item, onNavigateComparison }) => {
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const enrichment = useMemo(() => getInvestmentEnrichment(item), [item]);
 
-  const toggleFaq = (idx: number) => {
-    setOpenFaqIndex(openFaqIndex === idx ? null : idx);
-  };
+  const relatedInvestments = useMemo(() => {
+    const all = investmentRepository.getAll().filter((inv) => inv.id !== item.id && inv.slug !== item.slug);
+    const sameCategory = all.filter((inv) => inv.category === item.category);
+    const sameAuthority = all.filter((inv) => inv.category !== item.category && inv.authority === item.authority);
+    const others = all.filter((inv) => inv.category !== item.category && inv.authority !== item.authority);
+    return [...sameCategory, ...sameAuthority, ...others].slice(0, 6);
+  }, [item]);
+
+  useEffect(() => {
+    if (!item) return;
+
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/investments/${item.slug || item.id}`;
+    const financialProductLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FinancialProduct',
+      name: item.title,
+      description: item.description || `${item.title} — verified sovereign or regulated investment instrument.`,
+      category: item.category || 'Government Investment',
+      provider: {
+        '@type': 'GovernmentOrganization',
+        name: item.authority || enrichment.nodalRegulator.agencyName,
+        url: enrichment.nodalRegulator.officialPortalUrl,
+      },
+      url: canonicalUrl,
+    };
+
+    const articleLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${item.title} — Interest Rate, Tax Rules & Subscription Guide`,
+      description: item.description || `${item.title} regulated by ${enrichment.nodalRegulator.agencyName}.`,
+      author: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi Fixed Income & Policy Desk',
+        url: PRODUCTION_DOMAIN,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'SarkarSaathi',
+        url: PRODUCTION_DOMAIN,
+      },
+      dateModified: item.lastVerifiedDate || '2026-12-10',
+      mainEntityOfPage: canonicalUrl,
+    };
+
+    const faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: enrichment.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    };
+
+    const scriptId = 'investment-detail-jsonld';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify([financialProductLd, articleLd, faqLd]);
+
+    return () => {
+      const existing = document.getElementById(scriptId);
+      if (existing) existing.remove();
+    };
+  }, [item, enrichment]);
 
   const isPPF = item.id === 'inv-ppf' || item.slug === 'public-provident-fund';
   const hasCalculator = isPPF || item.calculatorType === 'ppf' || item.calculatorType === 'compound';
 
-  // Determine which metric cards to show
   const showMinInvestment = item.minInvestment !== undefined && item.minInvestment !== null;
   const showMaxInvestment = Boolean(item.maxInvestment);
   const showReturn = Boolean(item.notifiedRate || item.expectedReturn);
@@ -168,6 +235,65 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
         </div>
       </div>
 
+      {/* 1B. Official Regulator & Nodal Issuer Portal Box */}
+      <section className="bg-gradient-to-br from-slate-900 via-[#0d2244] to-[#113262] text-white rounded-2xl p-5 sm:p-7 shadow-sm border border-blue-900/60 space-y-4">
+        <div className="inline-flex items-center gap-2 bg-blue-800/60 border border-blue-400/30 px-3 py-1 rounded-full text-xs font-bold text-blue-100">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Official Regulator &amp; Subscription Portal ({enrichment.nodalRegulator.shortCode})</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200 block">
+              Statutory Regulator / Nodal Issuer
+            </span>
+            <h2 className="text-base sm:text-lg font-extrabold text-white leading-snug">
+              {enrichment.nodalRegulator.agencyName}
+            </h2>
+            <p className="text-xs text-blue-100/90">{enrichment.nodalRegulator.ministryOrDept}</p>
+            <div className="pt-2">
+              <a
+                href={enrichment.nodalRegulator.officialPortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:text-emerald-200 underline break-all"
+              >
+                <span>{enrichment.nodalRegulator.officialPortalUrl}</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200 block">
+              Primary Subscription &amp; Custody Channel
+            </span>
+            <div className="text-sm sm:text-base font-bold text-white">
+              {enrichment.nodalRegulator.singleWindowName}
+            </div>
+            <p className="text-xs text-blue-100/90 leading-relaxed">
+              {enrichment.nodalRegulator.clearanceMechanism}
+            </p>
+            <div className="pt-2">
+              <a
+                href={enrichment.nodalRegulator.singleWindowUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>Access Official Portal</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11px] sm:text-xs text-blue-100/85 bg-blue-950/60 border border-blue-800/60 rounded-xl p-3 leading-relaxed">
+          <strong className="text-white">Investor Verification Note:</strong> {enrichment.nodalRegulator.verificationNote}
+        </p>
+      </section>
+
       {/* Interactive Growth Calculator (if applicable) */}
       {hasCalculator && (
         <DetailCalculator
@@ -178,6 +304,34 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
           maxAmount={typeof item.maxInvestment === 'number' ? item.maxInvestment : 150000}
         />
       )}
+
+      {/* 1C. Instrument & Tax Specification Table */}
+      <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+        <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+          <Table2 className="w-5 h-5 text-indigo-600" />
+          <span>Instrument &amp; Tax Specification Table</span>
+        </h2>
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <th className="py-3 px-4 font-bold w-1/4">Parameter</th>
+                <th className="py-3 px-4 font-bold w-2/5">Statutory Terms &amp; Rates</th>
+                <th className="py-3 px-4 font-bold">Investor Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {enrichment.specTable.map((row, idx) => (
+                <tr key={idx} className="hover:bg-slate-50/60 align-top">
+                  <td className="py-3 px-4 font-bold text-slate-900">{row.parameter}</td>
+                  <td className="py-3 px-4 font-semibold text-indigo-950 leading-relaxed">{row.value}</td>
+                  <td className="py-3 px-4 text-slate-600 leading-relaxed">{row.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* In-Depth Information Architecture Sections */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-xs space-y-6 sm:space-y-8">
@@ -240,8 +394,18 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
             <div className="p-4 bg-indigo-50/40 rounded-2xl border border-indigo-100 space-y-2 text-xs text-slate-700 leading-relaxed">
               {item.depositRules && <p>{item.depositRules}</p>}
               <div className="flex flex-wrap gap-4 pt-2 text-[11px] font-medium text-indigo-950">
-                {showMinInvestment && <span>• Minimum Investment: <strong>{item.minInvestment >= 100 ? `₹${item.minInvestment.toLocaleString('en-IN')}` : `${item.minInvestment} Unit`}</strong></span>}
-                {showMaxInvestment && <span>• Maximum Investment: <strong>{typeof item.maxInvestment === 'number' ? `₹${item.maxInvestment.toLocaleString('en-IN')}` : item.maxInvestment}</strong></span>}
+                {showMinInvestment && (
+                  <span>
+                    • Minimum Investment:{' '}
+                    <strong>{item.minInvestment >= 100 ? `₹${item.minInvestment.toLocaleString('en-IN')}` : `${item.minInvestment} Unit`}</strong>
+                  </span>
+                )}
+                {showMaxInvestment && (
+                  <span>
+                    • Maximum Investment:{' '}
+                    <strong>{typeof item.maxInvestment === 'number' ? `₹${item.maxInvestment.toLocaleString('en-IN')}` : item.maxInvestment}</strong>
+                  </span>
+                )}
               </div>
             </div>
           </section>
@@ -347,7 +511,7 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
                 </div>
               )}
 
-              {(item.risksAndLimitations && item.risksAndLimitations.length > 0) ? (
+              {item.risksAndLimitations && item.risksAndLimitations.length > 0 ? (
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
                   <span className="font-bold text-slate-900 block">Risks &amp; Limitations</span>
                   <ul className="text-slate-700 space-y-1.5 list-disc list-inside">
@@ -400,60 +564,67 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
           </section>
         )}
 
-        {/* SECTION 10: How to Invest & Application Process */}
-        {(item.whereToInvest || item.accountOpeningProcess || item.requiredDocuments) && (
-          <section className="space-y-4 pt-6 border-t border-slate-100">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
-              <FileText className="w-5 h-5 text-indigo-600" />
-              <span>How to Invest &amp; Access Details</span>
-            </h2>
+        {/* SECTION 10: Step-by-Step Subscription & KYC Guide (Always Present) */}
+        <section className="space-y-4 pt-6 border-t border-slate-100">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <FileText className="w-5 h-5 text-indigo-600" />
+            <span>{enrichment.subscriptionTitle}</span>
+          </h2>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {item.accountOpeningProcess && item.accountOpeningProcess.length > 0 && (
-                <div className="space-y-3">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                    Process / Application Steps
-                  </span>
-                  <div className="space-y-2">
-                    {item.accountOpeningProcess.map((step, idx) => (
-                      <div key={idx} className="flex items-start space-x-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-3">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Step-by-Step Subscription Procedure
+              </span>
+              <ol className="space-y-2.5">
+                {item.accountOpeningProcess && item.accountOpeningProcess.length > 0
+                  ? item.accountOpeningProcess.map((step, idx) => (
+                      <li key={idx} className="flex items-start space-x-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
                         <span className="w-5 h-5 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-[10px]">
                           {idx + 1}
                         </span>
                         <span className="text-slate-700 leading-relaxed">{step}</span>
-                      </div>
+                      </li>
+                    ))
+                  : enrichment.subscriptionSteps.map((step) => (
+                      <li key={step.stepNumber} className="flex items-start space-x-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                        <span className="w-5 h-5 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-[10px]">
+                          {step.stepNumber}
+                        </span>
+                        <div>
+                          <span className="font-bold text-slate-900 block">{step.title}</span>
+                          <span className="text-slate-600 leading-relaxed">{step.detail}</span>
+                        </div>
+                      </li>
                     ))}
+              </ol>
+            </div>
+
+            <div className="space-y-3">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Required KYC &amp; Subscription Documents
+              </span>
+              <div className="space-y-2">
+                {(item.requiredDocuments && item.requiredDocuments.length > 0
+                  ? item.requiredDocuments
+                  : enrichment.kycChecklist
+                ).map((doc, idx) => (
+                  <div key={idx} className="flex items-center space-x-2.5 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{doc}</span>
                   </div>
+                ))}
+              </div>
+
+              {item.whereToInvest && (
+                <div className="p-3.5 bg-slate-100 rounded-xl text-xs text-slate-600">
+                  <span className="font-semibold text-slate-800 block mb-0.5">Where to Invest / Transact:</span>
+                  {item.whereToInvest}
                 </div>
               )}
-
-              <div className="space-y-3">
-                {item.requiredDocuments && item.requiredDocuments.length > 0 && (
-                  <>
-                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                      Required Documents
-                    </span>
-                    <div className="space-y-2">
-                      {item.requiredDocuments.map((doc, idx) => (
-                        <div key={idx} className="flex items-center space-x-2.5 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>{doc}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                {item.whereToInvest && (
-                  <div className="p-3.5 bg-slate-100 rounded-xl text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800 block mb-0.5">Where to Invest / Transact:</span>
-                    {item.whereToInvest}
-                  </div>
-                )}
-              </div>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
 
         {/* SECTION 11: Comparison with Peer Investments */}
         {item.comparisonSlugs && item.comparisonSlugs.length > 0 && (
@@ -471,14 +642,19 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
                 <p className="text-slate-600">
                   Compare Public Provident Fund (15-year EEE tax-free) against National Savings Certificate (5-year fixed tenure).
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateComparison ? onNavigateComparison('public-provident-fund-vs-national-savings-certificate') : window.location.assign('/investments/national-savings-certificate')}
-                  className="min-h-[44px] py-2 text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center space-x-1.5 cursor-pointer"
+                <a
+                  href="/investments/national-savings-certificate"
+                  onClick={(e) => {
+                    if (onNavigateComparison) {
+                      e.preventDefault();
+                      onNavigateComparison('public-provident-fund-vs-national-savings-certificate');
+                    }
+                  }}
+                  className="min-h-[44px] py-2 text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center space-x-1.5"
                 >
                   <span>Explore Comparison</span>
                   <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </a>
               </div>
 
               <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3 hover:border-indigo-300 transition">
@@ -489,48 +665,77 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
                 <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
                   Compare PPF with Sukanya Samriddhi Account dedicated to the education and marriage of the girl child.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateComparison ? onNavigateComparison('public-provident-fund-vs-sukanya-samriddhi-account') : window.location.assign('/investments/sukanya-samriddhi-account')}
-                  className="min-h-[44px] py-2 text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center space-x-1.5 cursor-pointer"
+                <a
+                  href="/investments/sukanya-samriddhi-account"
+                  onClick={(e) => {
+                    if (onNavigateComparison) {
+                      e.preventDefault();
+                      onNavigateComparison('public-provident-fund-vs-sukanya-samriddhi-account');
+                    }
+                  }}
+                  className="min-h-[44px] py-2 text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center space-x-1.5"
                 >
                   <span>Explore Comparison</span>
                   <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </a>
               </div>
             </div>
           </section>
         )}
 
-        {/* SECTION 12: Frequently Asked Questions */}
-        {item.faqs && item.faqs.length > 0 && (
-          <section className="space-y-4 pt-6 border-t border-slate-100">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
-              <HelpCircle className="w-5 h-5 text-indigo-600" />
-              <span>Frequently Asked Questions</span>
-            </h2>
-            <div className="space-y-2.5">
-              {item.faqs.map((faq, idx) => (
-                <div key={idx} className="border border-slate-200 rounded-2xl overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggleFaq(idx)}
-                    className="w-full min-h-[48px] py-3.5 px-4 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <span className="pr-2">{faq.question}</span>
-                    {openFaqIndex === idx ? <ChevronUp className="w-4 h-4 text-indigo-600 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
-                  </button>
-                  {openFaqIndex === idx && (
-                    <div className="p-4 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/50">
-                      {faq.answer}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {/* SECTION 12: 4+ Dynamic, Instrument-Specific FAQs (All Visible in Initial DOM + Matching FAQPage JSON-LD) */}
+        <section className="space-y-4 pt-6 border-t border-slate-100">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <HelpCircle className="w-5 h-5 text-indigo-600" />
+            <span>Frequently Asked Questions — {item.title}</span>
+          </h2>
+          <div className="space-y-3">
+            {enrichment.faqs.map((faq, idx) => (
+              <div key={idx} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/60 space-y-1.5">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                  Q{idx + 1}. {faq.question}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
+
+      {/* 12A. 6 Related Sovereign & Government Investments */}
+      {relatedInvestments.length > 0 && (
+        <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              Related Government &amp; Sovereign Investments ({relatedInvestments.length})
+            </h2>
+            <a href="/investments" className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-1">
+              <span>All Investments</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {relatedInvestments.map((rel) => (
+              <a
+                key={rel.id}
+                href={`/investments/${rel.slug}`}
+                className="p-4 border border-slate-200/80 rounded-xl hover:border-indigo-300 hover:bg-slate-50 transition flex flex-col justify-between space-y-2"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                    {rel.category}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 mt-1.5 line-clamp-2">{rel.title}</h3>
+                </div>
+                <div className="text-xs text-slate-600 pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="truncate font-semibold text-emerald-700">{rel.notifiedRate || rel.expectedReturn || rel.riskLevel}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 12B. Related Original Editorial Handbooks & Investor Due-Diligence Context */}
       <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-5">

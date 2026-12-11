@@ -184,6 +184,54 @@ export function SectorLandingView({ sector, onNavigate }: { sector: string, onNa
     canonicalPath: `/opportunities/sector/${sector}`
   });
 
+  const sectorHeaderCard = (
+    <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">Verified Sector Hub</span>
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+            {formattedSector} — National Grants, Industrial Corridors &amp; Policy Incentives
+          </h2>
+        </div>
+        <a
+          href="/opportunities"
+          onClick={(e) => { e.preventDefault(); onNavigate('/opportunities'); }}
+          className="text-xs font-bold text-indigo-700 hover:underline inline-flex items-center gap-1"
+        >
+          <span>All Opportunities</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </a>
+      </div>
+      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        Browse verified Central and State initiatives, DPR guidelines, and single-window nodal portals across the {formattedSector} sector in India.
+      </p>
+      <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
+        {[
+          { label: 'Renewable Energy', slug: 'renewable-energy' },
+          { label: 'Manufacturing', slug: 'manufacturing' },
+          { label: 'Infrastructure', slug: 'infrastructure' },
+          { label: 'Healthcare & Pharma', slug: 'healthcare' },
+          { label: 'Technology & AI', slug: 'technology' },
+          { label: 'Agriculture & Food', slug: 'agriculture' },
+          { label: 'MSME & Startups', slug: 'msme' },
+        ].map((secLink) => (
+          <a
+            key={secLink.slug}
+            href={`/opportunities/sector/${secLink.slug}`}
+            onClick={(e) => { e.preventDefault(); onNavigate(`/opportunities/sector/${secLink.slug}`); }}
+            className={`px-3 py-1.5 rounded-lg border transition ${
+              sector.toLowerCase() === secLink.slug
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+            }`}
+          >
+            {secLink.label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <GenericHubView
       title={`${formattedSector} Grants, Fellowships & Innovation Calls`}
@@ -191,6 +239,7 @@ export function SectorLandingView({ sector, onNavigate }: { sector: string, onNa
       items={curatedOpportunities}
       onNavigate={onNavigate}
       initialSector={sector}
+      headerComponent={sectorHeaderCard}
     />
   );
 }

@@ -57,11 +57,14 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
     'Tools & Calculators': '/tools',
   }[question.category] || '/questions';
 
-  // Find 3 related questions in same category
-  const relatedQuestions = questionRepository
+  // Find 6 related questions prioritizing same category, then adjacent verified questions
+  const sameCategoryQuestions = questionRepository
     .getByCategory(question.category)
-    .filter((q) => q.id !== question.id)
-    .slice(0, 3);
+    .filter((q) => q.id !== question.id);
+  const otherCategoryQuestions = questionRepository
+    .getAll(true)
+    .filter((q) => q.id !== question.id && q.category !== question.category);
+  const relatedQuestions = [...sameCategoryQuestions, ...otherCategoryQuestions].slice(0, 6);
 
   // Schema.org Structured Data: Unified WebPage + FAQPage + BreadcrumbList (zero duplicate FAQPage blocks)
   useEffect(() => {

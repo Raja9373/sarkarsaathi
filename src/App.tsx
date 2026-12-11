@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useLayoutEffect, Suspense, lazy } from 'react';
 import { Navbar, Footer } from './components/Navigation';
 import { HomeView, GenericHubView, DetailView, OfficialSourcesView } from './components/Hubs';
 import { AboutPage, ContactPage, PrivacyPolicyPage, DisclaimerPage, TermsPage } from './components/LegalPages';
@@ -189,14 +189,17 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  useEffect(() => {
-    // Normalize trailing slash or legacy .html extensions in browser address bar without reload
+  useLayoutEffect(() => {
+    // Normalize trailing slash, legacy .html extensions, or legacy ---/-- slugs in browser address bar
     if (typeof window !== 'undefined') {
       const pathname = window.location.pathname;
       if (pathname === '/index.html') {
         window.history.replaceState({}, '', '/' + window.location.search + window.location.hash);
       } else if (pathname.endsWith('.html') && VALID_ROUTES.includes(pathname.slice(0, -5))) {
         const clean = pathname.slice(0, -5) + window.location.search + window.location.hash;
+        window.history.replaceState({}, '', clean);
+      } else if (/--/.test(pathname)) {
+        const clean = pathname.replace(/-{2,}/g, '-').replace(/\/+$/, '') + window.location.search + window.location.hash;
         window.history.replaceState({}, '', clean);
       } else if (pathname !== '/' && pathname.endsWith('/')) {
         const clean = pathname.replace(/\/+$/, '') + window.location.search + window.location.hash;
@@ -209,6 +212,22 @@ export default function App() {
       const existingBreadcrumb = document.getElementById('investment-breadcrumb-jsonld');
       if (existingBreadcrumb && (!selectedSlug || (currentRoute !== '/investments' && currentRoute !== '/investment-schemes'))) {
         existingBreadcrumb.remove();
+      }
+      const existingInvDetail = document.getElementById('investment-detail-jsonld');
+      if (existingInvDetail && (!selectedSlug || currentRoute !== '/investments')) {
+        existingInvDetail.remove();
+      }
+      const existingSchemeDetail = document.getElementById('scheme-detail-jsonld');
+      if (existingSchemeDetail && (!selectedSlug || currentRoute !== '/investment-schemes')) {
+        existingSchemeDetail.remove();
+      }
+      const existingOppDetail = document.getElementById('opportunity-jsonld');
+      if (existingOppDetail && (!selectedSlug || currentRoute !== '/opportunities')) {
+        existingOppDetail.remove();
+      }
+      const existingTenderDetail = document.getElementById('tender-json-ld');
+      if (existingTenderDetail && (!selectedSlug || currentRoute !== '/tenders')) {
+        existingTenderDetail.remove();
       }
       const existingQuestionFaq = document.getElementById('question-faq-jsonld');
       if (existingQuestionFaq && (!selectedSlug || currentRoute !== '/questions')) {
