@@ -246,7 +246,12 @@ export const injectFAQPageSchema = (
   question: VerifiedQuestionItem,
   relatedQuestions: VerifiedQuestionItem[],
   activeLang: 'en' | 'hi' | 'hinglish',
-  categoryHubUrl: string
+  categoryHubUrl: string,
+  extraOptions?: {
+    overrideHeadline?: string;
+    overrideShortAnswer?: string;
+    extraFaqs?: Array<{ question: string; answer: string }>;
+  }
 ): void => {
   const scriptId = 'question-webpage-jsonld';
 
@@ -260,17 +265,31 @@ export const injectFAQPageSchema = (
     ? question.translations.hi.short_answer
     : activeLang === 'hinglish' && question.translations?.hinglish?.short_answer
     ? question.translations.hinglish.short_answer
-    : question.short_answer;
+    : (extraOptions?.overrideShortAnswer || question.short_answer);
+
+  const primaryQuestionText = extraOptions?.overrideHeadline || question.canonical_question;
+
+  const extraEntities = (extraOptions?.extraFaqs || [])
+    .filter((faq) => faq.question.toLowerCase().trim() !== primaryQuestionText.toLowerCase().trim())
+    .map((faq) => ({
+      '@type': 'Question',
+      'name': faq.question,
+      'acceptedAnswer': {
+        '@type': 'Answer',
+        'text': faq.answer
+      }
+    }));
 
   const faqEntities = [
     {
       '@type': 'Question',
-      'name': question.canonical_question,
+      'name': primaryQuestionText,
       'acceptedAnswer': {
         '@type': 'Answer',
         'text': currentDetailedAnswer || currentShortAnswer
       }
     },
+    ...extraEntities,
     ...relatedQuestions.map(rel => ({
       '@type': 'Question',
       'name': rel.canonical_question,

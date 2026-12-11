@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { OfficialSource, getOfficialSourceSlug } from '../../utils/officialSources';
+import { getOfficialPortalFaqs } from '../../utils/highCtrOverrides';
 import { opportunityRepository } from '../../infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../../infrastructure/repositories/SubsidyRepository';
 import { editorialGuides } from '../../data/editorialGuidesData';
 import { isIndexableOpportunity } from '../../utils/seoQualityGate';
-import { useSEO } from '../../utils/seo';
+import { useSEO, PRODUCTION_DOMAIN } from '../../utils/seo';
 import {
   ExternalLink,
   ShieldCheck,
@@ -15,7 +16,9 @@ import {
   Layers,
   BookOpen,
   ArrowRight,
-  Lock
+  Lock,
+  HelpCircle,
+  KeyRound
 } from 'lucide-react';
 
 interface OfficialSourceDetailViewProps {
@@ -26,15 +29,20 @@ interface OfficialSourceDetailViewProps {
 
 export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialSourceDetailViewProps) {
   const slug = getOfficialSourceSlug(item);
+  const portalFaqs = useMemo(() => getOfficialPortalFaqs(item), [item]);
+  const seoTitle = item.seoTitle || `${item.name} - Official Government Portal & Citizen Verification Guide | SarkarSaathi`;
+  const seoDescription =
+    item.seoDescription ||
+    `${item.description} Access verified links, digital citizen services, domain-safety checks, and related schemes for ${item.authority}.`;
 
   useSEO({
-    title: `${item.name} - Official Government Portal & Citizen Verification Guide | SarkarSaathi`,
-    description: `${item.description} Access verified links, digital citizen services, domain-safety checks, and related schemes for ${item.authority}.`,
+    title: seoTitle,
+    description: seoDescription,
     canonicalPath: `/official-sources/${slug}`,
     noIndex: false,
     openGraph: {
-      title: `${item.name} - Verified Official Government Source`,
-      description: item.description,
+      title: seoTitle,
+      description: seoDescription,
       type: 'website'
     }
   });
@@ -118,23 +126,46 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* JSON-LD Structured Data */}
+      {/* JSON-LD Structured Data: GovernmentOrganization + Article + single FAQPage */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'GovernmentOrganization',
-            name: item.name,
-            alternateName: item.authority,
-            url: item.officialUrl,
-            description: item.description,
-            address: item.state ? {
-              '@type': 'PostalAddress',
-              addressRegion: item.state,
-              addressCountry: 'IN'
-            } : undefined
-          })
+          __html: JSON.stringify([
+            {
+              '@context': 'https://schema.org',
+              '@type': 'GovernmentOrganization',
+              name: item.name,
+              alternateName: item.authority,
+              url: item.officialUrl,
+              description: item.description,
+              address: item.state ? {
+                '@type': 'PostalAddress',
+                addressRegion: item.state,
+                addressCountry: 'IN'
+              } : undefined
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'Article',
+              headline: item.seoH1 || item.name,
+              description: seoDescription,
+              mainEntityOfPage: `${PRODUCTION_DOMAIN}/official-sources/${slug}`,
+              author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
+              publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN }
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: portalFaqs.map((f) => ({
+                '@type': 'Question',
+                name: f.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: f.answer
+                }
+              }))
+            }
+          ])
         }}
       />
 
@@ -159,24 +190,28 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
 
       {/* Hero Header Card */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3 py-1 bg-indigo-50 text-indigo-700 text-xs font-bold rounded-full border border-indigo-200 uppercase tracking-wider">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-indigo-700 uppercase tracking-wider">
             {item.category}
           </span>
-          <span className="px-3 py-1 bg-slate-100 text-slate-700 text-xs font-medium rounded-full">
+          <span className="text-slate-300">·</span>
+          <span className="font-semibold text-slate-600">
             {item.type === 'CENTRAL' ? 'Central Government Portal' : item.type === 'STATE' ? 'State Government Portal' : 'Union Territory Portal'}
           </span>
           {isGovDomain && (
-            <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-full border border-emerald-200 inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Verified Government Domain
-            </span>
+            <>
+              <span className="text-slate-300">·</span>
+              <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Verified Government Domain
+              </span>
+            </>
           )}
         </div>
 
         <div className="space-y-3">
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            {item.name}
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            {item.seoH1 || item.name}
           </h1>
           <p className="text-slate-600 text-base sm:text-lg leading-relaxed">
             {item.description}
@@ -258,6 +293,24 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
         </div>
       </div>
 
+      {/* Step-by-Step Portal Login & Filing Guide (when available) */}
+      {item.loginSteps && item.loginSteps.length > 0 && (
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <KeyRound className="w-5 h-5 text-indigo-600" />
+            <span>Step-by-Step Login, Registration &amp; Filing Guide ({portalHostname})</span>
+          </h2>
+          <ol className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+            {item.loginSteps.map((s, idx) => (
+              <li key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
+                <h3 className="font-bold text-slate-900">{s.step}</h3>
+                <p className="text-slate-700 leading-relaxed">{s.detail}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {/* Citizen Domain Safety & Application Preparation Checklist */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
         <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
@@ -289,6 +342,22 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
               If an online application remains pending beyond notified citizen-charter timelines, escalate using the portal&apos;s built-in grievance module or the Central Government&apos;s CPGRAMS portal (<code>pgportal.gov.in</code>) with your reference number.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* 4+ Visible Portal FAQs Matching FAQPage JSON-LD */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
+        <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+          <HelpCircle className="w-5 h-5 text-indigo-600" />
+          <span>Frequently Asked Questions — {item.name}</span>
+        </h2>
+        <div className="space-y-3">
+          {portalFaqs.map((faq, idx) => (
+            <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900">Q{idx + 1}. {faq.question}</h3>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
+            </div>
+          ))}
         </div>
       </section>
 

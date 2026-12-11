@@ -34,8 +34,38 @@ import {
   DprStep,
   EnrichedFaq,
 } from '../src/utils/detailEnrichment';
+import {
+  getInvestmentHighCtrOverride,
+  getQuestionHighCtrOverride,
+  getOfficialPortalFaqs,
+  getQuestionVisibleFaqs,
+  ComparisonTableData,
+} from '../src/utils/highCtrOverrides';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
+
+function renderComparisonTableHtml(table?: ComparisonTableData): string {
+  if (!table || !table.rows || table.rows.length === 0) return '';
+  return `
+    <section class="mt-5">
+      <h2 class="text-lg font-bold text-gray-900 mb-2">${escapeHtml(table.heading)}</h2>
+      <div class="overflow-x-auto border border-gray-200 rounded-xl">
+        <table class="w-full text-left text-sm border-collapse tabular-nums">
+          <thead class="bg-gray-50 text-xs uppercase text-gray-600">
+            <tr>
+              ${table.headers.map((h) => `<th class="p-3 border-b border-gray-200 font-bold">${escapeHtml(h)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${table.rows.map((row) => `
+              <tr>
+                ${row.map((cell, cIdx) => `<td class="p-3 align-top ${cIdx === 0 ? 'font-semibold text-gray-900' : cIdx === 1 ? 'font-bold text-emerald-900' : 'text-gray-700'}">${escapeHtml(cell)}</td>`).join('')}
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
+}
 
 function renderListSection(title: string, items: unknown, ordered: boolean = false): string {
   if (!items) return '';
@@ -1245,8 +1275,23 @@ function runPrerender(): void {
     const lockVal = inv.lockInPeriod || inv.tenure || 'Statutory Tenure';
     const taxVal = inv.taxTreatment || 'Section 54EC / Section 80C as applicable';
     const enrichment = getInvestmentEnrichment(inv);
+    const ctrOverride = getInvestmentHighCtrOverride(slug);
+    const effectiveFaqs = ctrOverride?.faqs || enrichment.faqs;
+    const pageTitle = ctrOverride?.seoTitle || `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Rules | SarkarSaathi`;
+    const pageH1 = ctrOverride?.h1 || inv.title;
+    const pageDescription =
+      ctrOverride?.description ||
+      `${inv.title}: Check current interest rate (${returnVal}), sovereign backing (${inv.authority || 'Government of India'}), Section 54EC / 80C tax exemption, lock-in period (${lockVal}), and application steps.`;
 
-    const faqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions (Regulatory & Tax Rules)', enrichment.faqs);
+    const faqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions (Regulatory & Tax Rules)', effectiveFaqs);
+    const quickAnswerHtml = ctrOverride
+      ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 space-y-1.5"><h2 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">${escapeHtml(ctrOverride.quickAnswerTitle)}</h2><p class="text-sm sm:text-base text-gray-900 font-medium leading-relaxed">${escapeHtml(ctrOverride.quickAnswerText)}</p></section>`
+      : '';
+    const pordCalculatorGuideHtml =
+      slug === 'post-office-recurring-deposit'
+        ? `<section class="p-5 bg-blue-50/70 rounded-xl border border-blue-200 space-y-2"><h2 class="text-base sm:text-lg font-bold text-gray-900">Post Office RD (PORD) 6.7% Quarterly Compounding &amp; Loan / Exit Rules (2026)</h2><p class="text-sm text-gray-700 leading-relaxed">India Post computes 5-Year Recurring Deposit maturity using quarterly compounding at <strong>6.7% p.a.</strong> (₹100 minimum monthly deposit, multiples of ₹10, no upper ceiling). For example, ₹5,000/month over 60 months totals ₹3,00,000 deposited and matures at <strong>₹3,56,830</strong> (₹56,830 sovereign interest). A <strong>50% loan facility</strong> is allowed after 12 monthly deposits at RD rate + 2% (8.7% p.a.), and premature closure is allowed after 3 years at the Post Office Savings Account rate (4.0% p.a.).</p></section>`
+        : '';
+    const comparisonTableHtml = ctrOverride?.comparisonTable ? renderComparisonTableHtml(ctrOverride.comparisonTable) : '';
 
     const docsHtml = inv.requiredDocuments && inv.requiredDocuments.length > 0
       ? `<section class="mt-4"><h2 class="text-lg font-bold text-gray-900 mb-1">Required Documents (KYC Checklist)</h2><ul class="list-disc pl-5 text-sm text-gray-700 space-y-1">${inv.requiredDocuments.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul></section>`
@@ -1296,7 +1341,7 @@ function runPrerender(): void {
       '@context': 'https://schema.org',
       '@type': 'FinancialProduct',
       name: inv.title,
-      description: inv.description || `${inv.title} administered by ${inv.authority || 'Government of India'}.`,
+      description: pageDescription,
       category: inv.category || 'Sovereign Fixed Income',
       url: `${PRODUCTION_DOMAIN}${routePath}`,
       provider: {
@@ -1309,13 +1354,13 @@ function runPrerender(): void {
     const articleSchema = {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Official Subscription Guide`,
-      description: inv.description || `${inv.title} administered by ${enrichment.nodalRegulator.agencyName}.`,
+      headline: ctrOverride?.h1 || `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Official Subscription Guide`,
+      description: pageDescription,
       mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
       author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
       publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
     };
-    const invFaqSchema = buildFaqSchema(enrichment.faqs);
+    const invFaqSchema = buildFaqSchema(effectiveFaqs);
     const invSchemas: Array<Record<string, any>> = [
       financialProductSchema,
       articleSchema,
@@ -1325,8 +1370,8 @@ function runPrerender(): void {
 
     writeRouteHtml(templateHtml, {
       routePath,
-      title: `${inv.title} — Interest Rate (${returnVal}), Tax Exemption & Rules | SarkarSaathi`,
-      description: `${inv.title}: Check current interest rate (${returnVal}), sovereign backing (${inv.authority || 'Government of India'}), Section 54EC / 80C tax exemption, lock-in period (${lockVal}), and application steps.`,
+      title: pageTitle,
+      description: pageDescription,
       ogType: 'article',
       breadcrumbs: [
         { name: 'Home', path: '/' },
@@ -1337,8 +1382,10 @@ function runPrerender(): void {
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">Sovereign Investment · ${escapeHtml(inv.riskLevel || 'Low')} Risk · ${escapeHtml(inv.category || 'Government Bond')} · ${escapeHtml(inv.authority || 'Government of India')}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(inv.title)}</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(pageH1)}</h1>
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(inv.description || '')}</p>
+          ${quickAnswerHtml}
+          ${pordCalculatorGuideHtml}
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm">
             <div><span class="block text-xs font-bold text-gray-500 uppercase">Return / Interest</span><strong class="text-base text-emerald-800">${escapeHtml(returnVal)}</strong></div>
@@ -1346,6 +1393,8 @@ function runPrerender(): void {
             <div><span class="block text-xs font-bold text-gray-500 uppercase">Min Investment</span><strong class="text-gray-900">${escapeHtml(minInv)}</strong></div>
             <div><span class="block text-xs font-bold text-gray-500 uppercase">Max Investment</span><strong class="text-gray-900">${escapeHtml(maxInv)}</strong></div>
           </div>
+
+          ${comparisonTableHtml}
 
           <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-sm text-emerald-950">
             <h2 class="font-bold mb-1">Tax Exemption &amp; Benefits</h2>
@@ -1499,6 +1548,15 @@ function runPrerender(): void {
   for (let qIdx = 0; qIdx < questions.length; qIdx++) {
     const q = questions[qIdx];
     const routePath = `/questions/${q.slug}`;
+    const ctrOverride = getQuestionHighCtrOverride(q.slug);
+    const pageTitle = ctrOverride?.seoTitle || `${q.canonical_question} | Verified Rule & Hindi Guide — SarkarSaathi`;
+    const pageH1 = ctrOverride?.h1 || q.canonical_question;
+    const directAnswer = ctrOverride?.directAnswer || q.short_answer;
+    const pageDescription = (ctrOverride?.description || q.short_answer).slice(0, 160);
+    const visibleFaqs = getQuestionVisibleFaqs(q, ctrOverride);
+    const visibleFaqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions — 2026 Rules & Citations', visibleFaqs);
+    const qComparisonTableHtml = ctrOverride?.comparisonTable ? renderComparisonTableHtml(ctrOverride.comparisonTable) : '';
+
     const hiQ = q.translations?.hi?.canonical_question || '';
     const hiA = q.translations?.hi?.detailed_answer || q.translations?.hi?.short_answer || '';
     const hinglishQ = q.translations?.hinglish?.canonical_question || '';
@@ -1528,44 +1586,47 @@ function runPrerender(): void {
       '@type': ['WebPage', 'FAQPage'],
       '@id': `${PRODUCTION_DOMAIN}${routePath}#webpage`,
       url: `${PRODUCTION_DOMAIN}${routePath}`,
-      name: q.canonical_question,
-      description: q.short_answer,
+      name: pageH1,
+      description: directAnswer,
       dateModified: q.verified_at || '2026-11-15',
-      mainEntity: [
-        {
-          '@type': 'Question',
-          name: q.canonical_question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: q.detailed_answer || q.short_answer,
-          },
+      mainEntity: visibleFaqs.map((vf, idx) => ({
+        '@type': 'Question',
+        name: vf.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: idx === 0 && q.detailed_answer && !ctrOverride?.extraFaqs ? q.detailed_answer : vf.answer,
         },
-      ],
+      })),
       breadcrumb: buildBreadcrumbSchema([
         { name: 'Home', path: '/' },
         { name: 'Verified Q&A', path: '/questions' },
-        { name: q.canonical_question, path: routePath },
+        { name: pageH1, path: routePath },
       ]),
     };
 
     writeRouteHtml(templateHtml, {
       routePath,
-      title: `${q.canonical_question} | Verified Rule & Hindi Guide — SarkarSaathi`,
-      description: q.short_answer.slice(0, 160),
+      title: pageTitle,
+      description: pageDescription,
       keywords: [...(q.keywords || []), q.category, q.subcategory].join(', '),
       ogType: 'article',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Verified Q&A', path: '/questions' },
-        { name: q.canonical_question, path: routePath },
+        { name: pageH1, path: routePath },
       ],
       jsonLd: faqSchema,
       bodyHtml: `
         <article class="bg-white p-6 rounded-xl border border-gray-200 space-y-4">
           <div class="text-xs font-semibold text-blue-700">${escapeHtml(q.category)} · ${escapeHtml(q.subcategory)} · Source: ${escapeHtml(q.source_publisher)} · <a href="/about" class="underline">Verified by SarkarSaathi Editorial Desk</a></div>
-          <h1 class="text-2xl font-bold text-gray-900">${escapeHtml(q.canonical_question)}</h1>
-          <div class="bg-blue-50 p-4 rounded-lg text-gray-900 font-medium">${escapeHtml(q.short_answer)}</div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(pageH1)}</h1>
+          <section class="bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-1">
+            <h2 class="text-xs font-extrabold text-blue-900 uppercase tracking-wider">Direct Answer (2026 Official Rule)</h2>
+            <p class="text-gray-900 font-semibold leading-relaxed">${escapeHtml(directAnswer)}</p>
+          </section>
+          ${qComparisonTableHtml}
           <div class="text-gray-700 leading-relaxed">${escapeHtml(q.detailed_answer)}</div>
+          ${visibleFaqsHtml}
           ${
             hiA
               ? `<section class="pt-4 border-t border-gray-100"><h2 class="text-lg font-bold text-gray-900">हिंदी में जानकारी: ${escapeHtml(hiQ)}</h2><p class="text-gray-700 mt-1">${escapeHtml(hiA)}</p></section>`
@@ -1889,6 +1950,18 @@ function runPrerender(): void {
       }))
     );
 
+    const portalTitle = src.seoTitle || `${src.name} — Verified Official Government Portal Guide | SarkarSaathi`;
+    const portalH1 = src.seoH1 || `${src.name} — Official Citizen Portal Guide`;
+    const portalDescription =
+      src.seoDescription ||
+      `${src.name} (${src.authority}): Official .gov.in portal link (${portalHref}), verified digital citizen services, applicable subsidies, and domain security checklist.`;
+    const portalFaqs = getOfficialPortalFaqs(src);
+    const portalFaqsHtml = renderEnrichedFaqsHtml(`Frequently Asked Questions — ${src.name}`, portalFaqs);
+    const loginStepsHtml =
+      src.loginSteps && src.loginSteps.length > 0
+        ? renderListSection(`How to Login & File Services on ${src.name} (Step-by-Step 2026)`, src.loginSteps, true)
+        : '';
+
     const govOrgSchema = {
       '@context': 'https://schema.org',
       '@type': 'GovernmentOrganization',
@@ -1902,21 +1975,37 @@ function runPrerender(): void {
       },
       mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
     };
+    const portalArticleSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: portalH1,
+      description: portalDescription,
+      mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
+      author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
+      publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
+    };
+    const portalFaqSchema = buildFaqSchema(portalFaqs);
+    const portalSchemas: Array<Record<string, any>> = [
+      govOrgSchema,
+      portalArticleSchema,
+      ...(portalFaqSchema ? [portalFaqSchema] : []),
+    ];
 
     writeRouteHtml(templateHtml, {
       routePath,
-      title: `${src.name} — Verified Official Government Portal Guide | SarkarSaathi`,
-      description: `${src.name} (${src.authority}): Official .gov.in portal link (${portalHref}), verified digital citizen services, applicable subsidies, and domain security checklist.`,
+      title: portalTitle,
+      description: portalDescription,
+      ogType: 'article',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Official Sources', path: '/official-sources' },
         { name: src.name, path: routePath },
       ],
-      jsonLd: govOrgSchema,
+      jsonLd: portalSchemas,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">${escapeHtml(srcAny.category || srcAny.type || 'Official Portal')} · ${escapeHtml(srcAny.sourceType || 'Government Authority')}${srcAny.lastVerified ? ` · Verified ${escapeHtml(srcAny.lastVerified)}` : ''}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(src.name)} — Official Citizen Portal Guide</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(portalH1)}</h1>
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(src.description || '')} Citizens, farmers, students, and MSME enterprises ${stateName ? `in ${escapeHtml(stateName)}` : 'across India'} should rely exclusively on this authenticated official portal for online registrations, beneficiary status verification, certificate downloads, and grievance tracking.</p>
           <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm">
             <div><dt class="font-bold text-gray-600">Statutory / Issuing Authority:</dt><dd class="font-semibold text-gray-900">${escapeHtml(src.authority || 'Government of India')}</dd></div>
@@ -1924,6 +2013,7 @@ function runPrerender(): void {
             <div class="sm:col-span-2"><dt class="font-bold text-gray-600">Authenticated Official Government Domain:</dt><dd><a href="${escapeHtml(portalHref)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(portalHref)}</a></dd></div>
           </dl>
           ${srcAny.services && srcAny.services.length > 0 ? renderListSection('Verified Digital Citizen & Enterprise Services Available', srcAny.services, false) : ''}
+          ${loginStepsHtml}
           <section class="p-4 bg-amber-50 rounded-xl border border-amber-200 text-sm text-amber-950 space-y-2">
             <h2 class="font-bold text-base text-amber-950">How to Verify Authenticity &amp; Apply Safely on ${escapeHtml(src.name)}</h2>
             <ol class="list-decimal pl-5 space-y-1 text-xs sm:text-sm">
@@ -1932,6 +2022,7 @@ function runPrerender(): void {
               <li>Never pay middlemen or unofficial third-party websites claiming expedited approvals; official statutory fees, if any, are collected solely through the portal's integrated e-Treasury / BharatKosh gateway or authorized Common Service Centres (CSCs).</li>
             </ol>
           </section>
+          ${portalFaqsHtml}
           ${portalSubsidiesHtml}
           ${portalGrantsHtml}
           ${siblingPortalsHtml}

@@ -3,9 +3,11 @@ import { Investment } from '../../types';
 import { CompletenessBadge } from './CompletenessBadge';
 import { SourceTransparencyCard } from './SourceTransparencyCard';
 import { DetailCalculator } from './DetailCalculator';
+import { PostOfficeRdCalculator } from './PostOfficeRdCalculator';
 import { editorialGuides } from '../../data/editorialGuidesData';
 import { investmentRepository } from '../../infrastructure/repositories/InvestmentRepository';
 import { getInvestmentEnrichment } from '../../utils/detailEnrichment';
+import { getInvestmentHighCtrOverride } from '../../utils/highCtrOverrides';
 import { PRODUCTION_DOMAIN } from '../../utils/seo';
 import {
   BookOpen,
@@ -35,6 +37,11 @@ interface InvestmentDetailViewProps {
 
 export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item, onNavigateComparison }) => {
   const enrichment = useMemo(() => getInvestmentEnrichment(item), [item]);
+  const ctrOverride = useMemo(() => getInvestmentHighCtrOverride(item.slug || item.id), [item]);
+  const effectiveFaqs = useMemo(
+    () => (ctrOverride?.faqs && ctrOverride.faqs.length >= 4 ? ctrOverride.faqs : enrichment.faqs),
+    [ctrOverride, enrichment]
+  );
 
   const relatedInvestments = useMemo(() => {
     const all = investmentRepository.getAll().filter((inv) => inv.id !== item.id && inv.slug !== item.slug);
@@ -48,11 +55,12 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
     if (!item) return;
 
     const canonicalUrl = `${PRODUCTION_DOMAIN}/investments/${item.slug || item.id}`;
+    const displayHeadline = ctrOverride?.h1 || item.title;
     const financialProductLd = {
       '@context': 'https://schema.org',
       '@type': 'FinancialProduct',
       name: item.title,
-      description: item.description || `${item.title} — verified sovereign or regulated investment instrument.`,
+      description: ctrOverride?.description || item.description || `${item.title} — verified sovereign or regulated investment instrument.`,
       category: item.category || 'Government Investment',
       provider: {
         '@type': 'GovernmentOrganization',
@@ -65,8 +73,8 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
     const articleLd = {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: `${item.title} — Interest Rate, Tax Rules & Subscription Guide`,
-      description: item.description || `${item.title} regulated by ${enrichment.nodalRegulator.agencyName}.`,
+      headline: ctrOverride?.seoTitle || `${displayHeadline} — Interest Rate, Tax Rules & Subscription Guide`,
+      description: ctrOverride?.description || item.description || `${item.title} regulated by ${enrichment.nodalRegulator.agencyName}.`,
       author: {
         '@type': 'Organization',
         name: 'SarkarSaathi Fixed Income & Policy Desk',
@@ -84,7 +92,7 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
     const faqLd = {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: enrichment.faqs.map((faq) => ({
+      mainEntity: effectiveFaqs.map((faq) => ({
         '@type': 'Question',
         name: faq.question,
         acceptedAnswer: {
@@ -108,10 +116,11 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
       const existing = document.getElementById(scriptId);
       if (existing) existing.remove();
     };
-  }, [item, enrichment]);
+  }, [item, enrichment, ctrOverride, effectiveFaqs]);
 
   const isPPF = item.id === 'inv-ppf' || item.slug === 'public-provident-fund';
-  const hasCalculator = isPPF || item.calculatorType === 'ppf' || item.calculatorType === 'compound';
+  const isPORD = item.slug === 'post-office-recurring-deposit';
+  const hasCalculator = !isPORD && (isPPF || item.calculatorType === 'ppf' || item.calculatorType === 'compound');
 
   const showMinInvestment = item.minInvestment !== undefined && item.minInvestment !== null;
   const showMaxInvestment = Boolean(item.maxInvestment);
@@ -125,30 +134,43 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
       {/* 1. AT A GLANCE & HEADER */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-xs space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-indigo-700 uppercase tracking-wider">
               {item.category}
             </span>
-            <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+            <span className="text-slate-300">·</span>
+            <span className="font-bold text-emerald-800">
               {item.status}
             </span>
             <CompletenessBadge level={item.completenessLevel || 'COMPLETE'} type="Investment" />
           </div>
           {item.lastVerifiedDate && (
-            <span className="text-xs text-slate-500 font-mono">
+            <span className="text-xs text-slate-500 font-mono tabular-nums">
               Last Verified: {item.lastVerifiedDate}
             </span>
           )}
         </div>
 
         <div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight mb-2 sm:mb-3">
-            {item.title}
+          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight mb-2 sm:mb-3 leading-tight">
+            {ctrOverride?.h1 || item.title}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-4xl">
             {item.description}
           </p>
         </div>
+
+        {ctrOverride && (
+          <div className="p-4 sm:p-5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>{ctrOverride.quickAnswerTitle}</span>
+            </h2>
+            <p className="text-sm text-slate-800 font-medium leading-relaxed">
+              {ctrOverride.quickAnswerText}
+            </p>
+          </div>
+        )}
 
         {/* Core Financial Metric Highlights Grid */}
         <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 pt-2">
@@ -234,6 +256,46 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
           )}
         </div>
       </div>
+
+      {/* Interactive Post Office RD (6.7%) Maturity Calculator right below Header/H1 */}
+      {isPORD && <PostOfficeRdCalculator />}
+
+      {/* High-CTR SDL / NABARD / PORD Comparison Matrix */}
+      {ctrOverride?.comparisonTable && (
+        <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-4">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <Table2 className="w-5 h-5 text-emerald-600" />
+            <span>{ctrOverride.comparisonTable.heading}</span>
+          </h2>
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  {ctrOverride.comparisonTable.headers.map((hdr, idx) => (
+                    <th key={idx} className="py-3 px-4 font-bold">{hdr}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {ctrOverride.comparisonTable.rows.map((row, rIdx) => (
+                  <tr key={rIdx} className="hover:bg-slate-50/60 align-top">
+                    {row.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className={`py-3 px-4 leading-relaxed ${
+                          cIdx === 0 ? 'font-bold text-slate-900' : cIdx === row.length - 1 ? 'font-semibold text-emerald-800' : 'text-slate-700'
+                        }`}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* 1B. Official Regulator & Nodal Issuer Portal Box */}
       <section className="bg-gradient-to-br from-slate-900 via-[#0d2244] to-[#113262] text-white rounded-2xl p-5 sm:p-7 shadow-sm border border-blue-900/60 space-y-4">
@@ -690,7 +752,7 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
             <span>Frequently Asked Questions — {item.title}</span>
           </h2>
           <div className="space-y-3">
-            {enrichment.faqs.map((faq, idx) => (
+            {effectiveFaqs.map((faq, idx) => (
               <div key={idx} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/60 space-y-1.5">
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
                   Q{idx + 1}. {faq.question}

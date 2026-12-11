@@ -628,6 +628,57 @@ if (!fs.existsSync(DIST_DIR)) {
       ? 'GenericHubView and SubsidyHubView both render crawlable <a href> anchors for detail pages'
       : 'Missing crawlable <a href> links in Hubs.tsx or SubsidyViews.tsx'
   );
+
+  // Verify high-CTR 2026 GSC priority pages, single FAQPage schema, 4+ visible FAQs & homepage link boost
+  const highCtrTargets = [
+    { rel: 'investments/post-office-recurring-deposit', titlePart: 'Post Office Recurring Deposit (PORD) Interest Rate 2026 (6.7% p.a.)' },
+    { rel: 'investments/nabard-capital-gains-regular-bonds', titlePart: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026)' },
+    { rel: 'investments/tamil-nadu-state-development-loan', titlePart: 'RBI Retail Direct Yield, Auction Dates &amp; Tax Rules (2026)' },
+    { rel: 'investments/karnataka-state-development-loan', titlePart: 'RBI Retail Direct Yield, Auction Dates &amp; Tax Rules (2026)' },
+    { rel: 'questions/q-tnd-007', titlePart: 'Direct Purchase on GeM Portal? (2026 GFR Rule 149)' },
+    { rel: 'questions/q-gi-022', titlePart: '[2026 Official Rule]' },
+    { rel: 'questions/q-gi-023', titlePart: '[2026 Official Rule]' },
+    { rel: 'questions/q-os-010', titlePart: '[2026 Official Rule]' },
+    { rel: 'official-sources/mca21-v3-portal', titlePart: 'MCA21 V3 Portal Login, Company Registration &amp; LLP Filing Guide (2026)' },
+    { rel: 'official-sources/pfrda-nps-portal', titlePart: 'PFRDA Official Portal (pfrda.org.in): NPS, APY &amp; Pension Fund Rules Guide (2026)' },
+    { rel: 'official-sources/national-single-window-system-nsws', titlePart: 'National Single Window System (NSWS' },
+  ];
+  const highCtrFailures: string[] = [];
+  for (const t of highCtrTargets) {
+    const f = path.join(DIST_DIR, t.rel, 'index.html');
+    if (!fs.existsSync(f)) {
+      highCtrFailures.push(`${t.rel} (missing static HTML)`);
+      continue;
+    }
+    const html = fs.readFileSync(f, 'utf8');
+    const faqSchemaCount = (html.match(/"FAQPage"/g) || []).length;
+    const hasTitlePart = html.includes(t.titlePart);
+    const hasCanonical = html.includes(`rel="canonical" href="https://sarkarsaathi.org/${t.rel}"`);
+    const hasIndexFollow = html.includes('content="index, follow') && !html.includes('content="noindex');
+    if (!hasTitlePart || faqSchemaCount !== 1 || !hasCanonical || !hasIndexFollow) {
+      highCtrFailures.push(`${t.rel} (title=${hasTitlePart}, faqSchemas=${faqSchemaCount}, canonical=${hasCanonical}, index=${hasIndexFollow})`);
+    }
+  }
+  const homepageHighCtrLinks = [
+    '/investments/post-office-recurring-deposit',
+    '/investments/nabard-capital-gains-regular-bonds',
+    '/investments/tamil-nadu-state-development-loan',
+    '/investments/karnataka-state-development-loan',
+    '/questions/q-tnd-007',
+    '/official-sources/mca21-v3-portal',
+    '/official-sources/pfrda-nps-portal',
+    '/official-sources/national-single-window-system-nsws',
+  ];
+  const missingHomeLinks = homepageHighCtrLinks.filter(
+    (href) => !rootHtml.includes(`href="${href}"`) || !hubsSrc.includes(href)
+  );
+  check(
+    'High-CTR GSC Pages, Single FAQPage Schema & Homepage Internal Link Boost',
+    highCtrFailures.length === 0 && missingHomeLinks.length === 0,
+    highCtrFailures.length === 0 && missingHomeLinks.length === 0
+      ? `All ${highCtrTargets.length} high-CTR target pages & all ${homepageHighCtrLinks.length} homepage links verified in dist/ and Hubs.tsx`
+      : `Pages: ${highCtrFailures.join('; ')} | Missing home links: ${missingHomeLinks.join(', ')}`
+  );
 }
 
 const failed = results.filter((r) => !r.pass);

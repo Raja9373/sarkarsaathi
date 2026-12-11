@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   ArrowLeft, 
   ShieldCheck, 
@@ -13,11 +13,13 @@ import {
   ChevronRight,
   Info,
   Building2,
-  FileText
+  FileText,
+  Table2
 } from 'lucide-react';
 import { VerifiedQuestionItem } from '../types/question';
 import { questionRepository } from '../infrastructure/repositories/QuestionRepository';
 import { injectFAQPageSchema } from '../utils/seo';
+import { getQuestionHighCtrOverride, getQuestionVisibleFaqs } from '../utils/highCtrOverrides';
 import { SocialShareBar, WhatsAppShareBanner } from './SocialShareBar';
 
 interface QuestionDetailProps {
@@ -28,6 +30,7 @@ interface QuestionDetailProps {
 
 export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDetailProps) {
   const [activeLang, setActiveLang] = useState<'en' | 'hi' | 'hinglish'>('en');
+  const ctrOverride = useMemo(() => getQuestionHighCtrOverride(question.slug), [question]);
 
   // Determine available translations
   const hasHindi = !!question.translations?.hi?.detailed_answer;
@@ -37,7 +40,7 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
     ? question.translations!.hi!.short_answer
     : activeLang === 'hinglish' && hasHinglish
     ? question.translations!.hinglish!.short_answer
-    : question.short_answer;
+    : (ctrOverride?.directAnswer || question.short_answer);
 
   const currentDetailedAnswer = activeLang === 'hi' && hasHindi
     ? question.translations!.hi!.detailed_answer
@@ -66,16 +69,25 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
     .filter((q) => q.id !== question.id && q.category !== question.category);
   const relatedQuestions = [...sameCategoryQuestions, ...otherCategoryQuestions].slice(0, 6);
 
+  const visibleFaqs = useMemo(
+    () => getQuestionVisibleFaqs(question, ctrOverride),
+    [question, ctrOverride]
+  );
+
   // Schema.org Structured Data: Unified WebPage + FAQPage + BreadcrumbList (zero duplicate FAQPage blocks)
   useEffect(() => {
     const scriptId = 'question-webpage-jsonld';
-    injectFAQPageSchema(question, relatedQuestions, activeLang, categoryHubUrl);
+    injectFAQPageSchema(question, relatedQuestions, activeLang, categoryHubUrl, {
+      overrideHeadline: ctrOverride?.h1,
+      overrideShortAnswer: ctrOverride?.directAnswer,
+      extraFaqs: visibleFaqs,
+    });
 
     return () => {
       const el = document.getElementById(scriptId);
       if (el) el.remove();
     };
-  }, [question, activeLang, categoryHubUrl, relatedQuestions]);
+  }, [question, activeLang, categoryHubUrl, relatedQuestions, ctrOverride, visibleFaqs]);
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -150,9 +162,57 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
         </div>
 
         {/* Descriptive Main Heading */}
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight mb-6">
-          {question.canonical_question}
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight mb-5">
+          {ctrOverride?.h1 || question.canonical_question}
         </h1>
+
+        {/* Short Executive Direct Answer Box Immediately Below H1 */}
+        <div className="bg-blue-50/75 border border-blue-200 p-4 sm:p-5 rounded-xl mb-6">
+          <h2 className="text-xs font-extrabold text-blue-900 uppercase tracking-wider mb-1.5 flex items-center">
+            <CheckCircle2 className="w-4 h-4 mr-1.5 text-blue-600 shrink-0" />
+            Direct Answer (2026 Official Rule)
+          </h2>
+          <p className="text-slate-900 text-sm sm:text-base font-semibold leading-relaxed">
+            {currentShortAnswer}
+          </p>
+        </div>
+
+        {/* High-CTR Comparison Table (e.g., GeM GFR Rule 149 Direct Purchase & L1 Slabs) */}
+        {ctrOverride?.comparisonTable && (
+          <div className="mb-6">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-3 flex items-center">
+              <Table2 className="w-5 h-5 mr-2 text-indigo-600 shrink-0" />
+              <span>{ctrOverride.comparisonTable.heading}</span>
+            </h2>
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                    {ctrOverride.comparisonTable.headers.map((hdr, idx) => (
+                      <th key={idx} className="py-3 px-4 font-bold">{hdr}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ctrOverride.comparisonTable.rows.map((row, rIdx) => (
+                    <tr key={rIdx} className="hover:bg-slate-50/60 align-top">
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          className={`py-3 px-4 leading-relaxed ${
+                            cIdx === 0 ? 'font-bold text-slate-900' : cIdx === 1 ? 'font-bold text-emerald-800' : 'text-slate-700'
+                          }`}
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {/* Language Switcher Bar */}
         {(hasHindi || hasHinglish) && (
@@ -200,17 +260,6 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
           </div>
         )}
 
-        {/* Short Executive Answer Box */}
-        <div className="bg-blue-50/70 border-l-4 border-blue-600 p-4 sm:p-5 rounded-r-xl mb-6">
-          <h2 className="text-xs font-bold text-blue-900 uppercase tracking-wider mb-1.5 flex items-center">
-            <CheckCircle2 className="w-4 h-4 mr-1 text-blue-600" />
-            Direct Answer
-          </h2>
-          <p className="text-slate-800 text-sm sm:text-base font-medium leading-relaxed">
-            {currentShortAnswer}
-          </p>
-        </div>
-
         {/* Detailed Statutory Answer */}
         <div className="mb-8">
           <h2 className="text-lg font-bold text-slate-900 mb-3 flex items-center">
@@ -221,6 +270,24 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
             <p>{currentDetailedAnswer}</p>
           </div>
         </div>
+
+        {/* 4+ Visible FAQs Synchronized with FAQPage Structured Data */}
+        {visibleFaqs.length > 0 && (
+          <div className="mb-8 space-y-3 pt-4 border-t border-slate-200">
+            <h2 className="text-lg font-bold text-slate-900 flex items-center">
+              <HelpCircle className="w-5 h-5 mr-2 text-blue-600" />
+              Frequently Asked Questions — 2026 Rules &amp; Ceilings
+            </h2>
+            <div className="space-y-3">
+              {visibleFaqs.map((faq, idx) => (
+                <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                  <h3 className="text-sm font-bold text-slate-900">Q{idx + 1}. {faq.question}</h3>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Supporting Claims & Legal Citations */}
         {question.supporting_claims && question.supporting_claims.length > 0 && (

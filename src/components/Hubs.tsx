@@ -197,6 +197,110 @@ export function HomeView({ onNavigate }: HubProps) {
         </div>
       </section>
 
+      {/* Most Searched 2026 Bonds, Portals & Procurement Rules */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">
+                High-Demand Official Tools &amp; Statutory Rules (2026)
+              </p>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                Most Searched 2026 Bonds, Portals &amp; Procurement Rules
+              </h2>
+            </div>
+            <a
+              href="/investments"
+              onClick={(e) => { e.preventDefault(); onNavigate('/investments'); }}
+              className="text-blue-700 hover:text-blue-900 font-bold text-xs sm:text-sm flex items-center space-x-1.5 cursor-pointer transition shrink-0"
+            >
+              <span>Browse All Instruments</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {[
+              {
+                route: '/investments',
+                slug: 'post-office-recurring-deposit',
+                href: '/investments/post-office-recurring-deposit',
+                kicker: '6.7% p.a. Calculator',
+                title: 'Post Office RD (PORD) Interest Rate 2026 & Maturity Calculator',
+              },
+              {
+                route: '/investments',
+                slug: 'nabard-capital-gains-regular-bonds',
+                href: '/investments/nabard-capital-gains-regular-bonds',
+                kicker: 'Section 54EC Bonds',
+                title: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026)',
+              },
+              {
+                route: '/investments',
+                slug: 'tamil-nadu-state-development-loan',
+                href: '/investments/tamil-nadu-state-development-loan',
+                kicker: 'RBI Retail Direct',
+                title: 'Tamil Nadu SDL Yield, Auction Dates & Tax Rules (2026)',
+              },
+              {
+                route: '/investments',
+                slug: 'karnataka-state-development-loan',
+                href: '/investments/karnataka-state-development-loan',
+                kicker: 'RBI Retail Direct',
+                title: 'Karnataka SDL Yield, Auction Dates & Tax Rules (2026)',
+              },
+              {
+                route: '/questions',
+                slug: 'q-tnd-007',
+                href: '/questions/q-tnd-007',
+                kicker: 'GFR Rule 149 (2026)',
+                title: 'GeM Portal Direct Purchase Limit (₹50,000 / ₹10L L1 Rule)',
+              },
+              {
+                route: '/official-sources',
+                slug: 'mca21-v3-portal',
+                href: '/official-sources/mca21-v3-portal',
+                kicker: 'MCA21 V3 Portal',
+                title: 'MCA21 V3 Login, Company Registration & LLP Filing Guide',
+              },
+              {
+                route: '/official-sources',
+                slug: 'pfrda-nps-portal',
+                href: '/official-sources/pfrda-nps-portal',
+                kicker: 'pfrda.org.in',
+                title: 'PFRDA Official Portal: NPS, APY & Pension Fund Rules Guide',
+              },
+              {
+                route: '/official-sources',
+                slug: 'national-single-window-system-nsws',
+                href: '/official-sources/national-single-window-system-nsws',
+                kicker: 'nsws.gov.in',
+                title: 'National Single Window System (NSWS) Approvals & Login',
+              },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => { e.preventDefault(); onNavigate(item.route, item.slug); }}
+                className="group rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-blue-400 hover:shadow-sm p-4 transition flex flex-col justify-between gap-2"
+              >
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 block mb-1">
+                    {item.kicker}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 transition leading-snug">
+                    {item.title}
+                  </h3>
+                </div>
+                <span className="text-xs font-semibold text-blue-700 inline-flex items-center">
+                  Open Verified Guide <ArrowRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-0.5 transition" />
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Featured Original Long-Form Editorial Handbooks & Policy Analysis (2026) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">

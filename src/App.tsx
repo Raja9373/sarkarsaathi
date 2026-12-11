@@ -11,7 +11,8 @@ import { investmentRepository, investmentSchemeRepository, opportunityRepository
 import { subsidyRepository } from './infrastructure/repositories/SubsidyRepository';
 import { questionRepository } from './infrastructure/repositories/QuestionRepository';
 import { getGuideBySlug } from './data/editorialGuidesData';
-import { getOfficialSourceBySlug, stateOfficialSources } from './utils/officialSources';
+import { getOfficialSourceBySlug, getOfficialSourceSlug, stateOfficialSources } from './utils/officialSources';
+import { getInvestmentHighCtrOverride, getQuestionHighCtrOverride } from './utils/highCtrOverrides';
 import { isIndexableOpportunity } from './utils/seoQualityGate';
 import { 
   updateSEO, 
@@ -261,19 +262,23 @@ export default function App() {
       if (currentRoute === '/investments') {
         const item = investmentRepository.getBySlug(selectedSlug);
         if (item) {
-          const canonicalPath = `/investments/${item.slug || selectedSlug}`;
+          const invSlug = item.slug || selectedSlug;
+          const canonicalPath = `/investments/${invSlug}`;
           const ogImage = getHubOgImage(canonicalPath);
+          const ctrOverride = getInvestmentHighCtrOverride(invSlug);
+          const seoTitle = ctrOverride?.seoTitle || `${item.title} - Sovereign Investments, Interest & Tax Exemption | SarkarSaathi`;
+          const seoDesc = ctrOverride?.description || (item.description 
+            ? `${item.title}: ${item.description.slice(0, 130)}...`
+            : `Explore ${item.title} sovereign backing, interest rates, Section 54EC / 80C tax exemption rules, 5-year lock-in period and official application guide.`);
           updateSEO({
-            title: `${item.title} - Sovereign Investments, Interest & Tax Exemption | SarkarSaathi`,
-            description: item.description 
-              ? `${item.title}: ${item.description.slice(0, 130)}...`
-              : `Explore ${item.title} sovereign backing, interest rates, Section 54EC / 80C tax exemption rules, 5-year lock-in period and official application guide.`,
+            title: seoTitle,
+            description: seoDesc,
             canonicalPath,
             keywords: `${item.title}, sovereign bonds, 54ec capital gains tax, rbi sovereign gold bonds, tax exemption india, sarkar saathi`,
             noIndex: false,
             openGraph: {
-              title: `${item.title} - Sovereign Investment & Tax Guide`,
-              description: item.description || `Sovereign backed returns & capital gains tax exemptions. Explore interest rates, eligibility & verified details.`,
+              title: ctrOverride?.seoTitle || `${item.title} - Sovereign Investment & Tax Guide`,
+              description: ctrOverride?.description || item.description || `Sovereign backed returns & capital gains tax exemptions. Explore interest rates, eligibility & verified details.`,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'article',
               image: ogImage,
@@ -284,7 +289,7 @@ export default function App() {
           });
           injectStructuredData(
             'investment-breadcrumb-jsonld',
-            getInvestmentBreadcrumbSchema('investments', item.title, selectedSlug)
+            getInvestmentBreadcrumbSchema('investments', item.title, invSlug)
           );
           return;
         }
@@ -487,17 +492,20 @@ export default function App() {
       } else if (currentRoute === '/official-sources') {
         const item = getOfficialSourceBySlug(selectedSlug);
         if (item) {
-          const canonicalPath = `/official-sources/${selectedSlug}`;
+          const canonicalSlug = getOfficialSourceSlug(item) || selectedSlug;
+          const canonicalPath = `/official-sources/${canonicalSlug}`;
           const ogImage = getHubOgImage(canonicalPath);
+          const seoTitle = item.seoTitle || `${item.name} - Official Government Portal & Services | SarkarSaathi`;
+          const seoDesc = item.seoDescription || `${item.description} Access verified direct government links, digital citizen services, and related public schemes for ${item.authority}.`;
           updateSEO({
-            title: `${item.name} - Official Government Portal & Services | SarkarSaathi`,
-            description: `${item.description} Access verified direct government links, digital citizen services, and related public schemes for ${item.authority}.`,
+            title: seoTitle,
+            description: seoDesc,
             canonicalPath,
             keywords: `${item.name}, ${item.authority}, official government portal, citizen digital services`,
             noIndex: false,
             openGraph: {
-              title: `${item.name} - Official Government Portal & Services`,
-              description: `${item.description} Access verified direct government links and digital citizen services for ${item.authority}.`,
+              title: item.seoTitle || `${item.name} - Official Government Portal & Services`,
+              description: seoDesc,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'website',
               image: ogImage,
@@ -513,18 +521,22 @@ export default function App() {
         if (item) {
           const canonicalPath = `/questions/${item.slug}`;
           const ogImage = getHubOgImage(canonicalPath);
+          const ctrOverride = getQuestionHighCtrOverride(item.slug);
+          const seoTitle = ctrOverride?.seoTitle || `${item.canonical_question} | SarkarSaathi Verified Q&A`;
+          const rawDesc = ctrOverride?.description || item.short_answer;
+          const seoDesc = rawDesc.length > 158 ? `${rawDesc.slice(0, 155)}...` : rawDesc;
           updateSEO({
-            title: `${item.canonical_question} | SarkarSaathi Verified Q&A`,
-            description: item.short_answer.length > 155 ? `${item.short_answer.slice(0, 152)}...` : item.short_answer,
+            title: seoTitle,
+            description: seoDesc,
             canonicalPath,
             keywords: `${item.canonical_question}, sarkarsaathi qa, government schemes faq, how to apply, eligibility rules`,
             openGraph: {
-              title: `${item.canonical_question}`,
-              description: item.short_answer.length > 155 ? `${item.short_answer.slice(0, 152)}...` : item.short_answer,
+              title: seoTitle,
+              description: seoDesc,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'article',
               image: ogImage,
-              imageAlt: `${item.canonical_question} - SarkarSaathi Verified Answer`,
+              imageAlt: `${ctrOverride?.h1 || item.canonical_question} - SarkarSaathi Verified Answer`,
               imageWidth: '1200',
               imageHeight: '630',
             },

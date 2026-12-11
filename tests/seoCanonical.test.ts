@@ -16,6 +16,14 @@ import {
 import { subsidyRepository } from '../src/infrastructure/repositories/SubsidyRepository';
 import { questionRepository } from '../src/infrastructure/repositories/QuestionRepository';
 import { getOpportunityEnrichment, getInvestmentEnrichment } from '../src/utils/detailEnrichment';
+import { calculatePostOfficeRdMaturity } from '../src/components/detail/PostOfficeRdCalculator';
+import {
+  getInvestmentHighCtrOverride,
+  getQuestionHighCtrOverride,
+  getOfficialPortalFaqs,
+  getQuestionVisibleFaqs,
+} from '../src/utils/highCtrOverrides';
+import { getOfficialSourceBySlug } from '../src/utils/officialSources';
 
 describe('SEO Canonical & Detail Page Verification Tests', () => {
   it('1. normalizeCanonicalUrl correctly formats homepage canonical', () => {
@@ -179,6 +187,44 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
     assert.ok(invEnriched.nodalRegulator.officialPortalUrl.startsWith('https://'));
     assert.ok(invEnriched.specTable.length >= 6);
     assert.ok(invEnriched.faqs.length >= 4);
+  });
+
+  it('12. Post Office RD (PORD) 6.7% p.a. quarterly compounded maturity math matches ₹5,000/month benchmark', () => {
+    const res = calculatePostOfficeRdMaturity(5000, 5);
+    assert.equal(res.totalDeposited, 300000);
+    assert.equal(res.maturityValue, 356830);
+    assert.equal(res.interestEarned, 56830);
+    assert.ok(res.maxLoanAfter1Year >= 30000 && res.maxLoanAfter1Year <= 35000);
+    assert.ok(res.prematureValueAt3Years > 180000);
+  });
+
+  it('13. High-CTR overrides, portal guides, and 4+ visible FAQs resolve cleanly across top-impression pages', () => {
+    const pord = getInvestmentHighCtrOverride('post-office-recurring-deposit');
+    assert.ok(pord && pord.seoTitle.includes('6.7% p.a.') && pord.faqs.length >= 4);
+
+    const nabard = getInvestmentHighCtrOverride('nabard-capital-gains-regular-bonds');
+    assert.ok(nabard && nabard.seoTitle.includes('NABARD 54EC') && nabard.faqs.length >= 4);
+
+    const tnSdl = getInvestmentHighCtrOverride('tamil-nadu-state-development-loan');
+    assert.ok(tnSdl && tnSdl.seoTitle.includes('RBI Retail Direct Yield, Auction Dates & Tax Rules (2026)'));
+
+    const kaSdl = getInvestmentHighCtrOverride('karnataka-state-development-loan');
+    assert.ok(kaSdl && kaSdl.seoTitle.includes('RBI Retail Direct Yield, Auction Dates & Tax Rules (2026)'));
+
+    for (const qSlug of ['q-tnd-007', 'q-gi-022', 'q-gi-023', 'q-os-010']) {
+      const q = questionRepository.getBySlug(qSlug);
+      const ov = getQuestionHighCtrOverride(qSlug);
+      assert.ok(q && ov, `Expected override and record for ${qSlug}`);
+      const visibleFaqs = getQuestionVisibleFaqs(q!, ov);
+      assert.ok(visibleFaqs.length >= 4, `Expected >= 4 visible FAQs for ${qSlug}`);
+    }
+
+    for (const portalSlug of ['mca21-v3-portal', 'pfrda-nps-portal', 'national-single-window-system-nsws']) {
+      const src = getOfficialSourceBySlug(portalSlug);
+      assert.ok(src && src.seoTitle && src.loginSteps && src.loginSteps.length >= 4);
+      const faqs = getOfficialPortalFaqs(src!);
+      assert.ok(faqs.length >= 4);
+    }
   });
 });
 

@@ -23,6 +23,21 @@
       "permanent": true
     },
     {
+      "source": "/official-sources/nsws",
+      "destination": "/official-sources/national-single-window-system-nsws",
+      "permanent": true
+    },
+    {
+      "source": "/official-sources/nsw",
+      "destination": "/official-sources/national-single-window-system-nsws",
+      "permanent": true
+    },
+    {
+      "source": "/official-sources/mca21",
+      "destination": "/official-sources/mca21-v3-portal",
+      "permanent": true
+    },
+    {
       "source": "/state/:state",
       "destination": "/opportunities/state/:state",
       "permanent": true

@@ -1,5 +1,10 @@
 export interface OfficialSource {
   name: string;
+  slug?: string;
+  aliasSlugs?: string[];
+  seoTitle?: string;
+  seoH1?: string;
+  seoDescription?: string;
   category: string;
   description: string;
   authority: string;
@@ -8,11 +13,151 @@ export interface OfficialSource {
   type: 'CENTRAL' | 'STATE' | 'UT';
   state?: string;
   services?: string[];
+  loginSteps?: Array<{ step: string; detail: string }>;
+  faqs?: Array<{ question: string; answer: string }>;
   keyContacts?: string;
   lastVerified?: string;
 }
 
 export const centralOfficialSources: OfficialSource[] = [
+  {
+    name: 'MCA21 V3 Portal (Ministry of Corporate Affairs)',
+    slug: 'mca21-v3-portal',
+    aliasSlugs: ['mca21', 'mca-v3', 'mca-gov-in'],
+    seoTitle: 'MCA21 V3 Portal Login, Company Registration & LLP Filing Guide (2026)',
+    seoH1: 'MCA21 V3 Portal Login, Company Registration & LLP Filing Guide (2026)',
+    seoDescription: 'Official MCA21 V3 Portal (mca.gov.in) guide for Business & Registered User login, SPICe+ company incorporation, LLP V3 filings, DIN KYC (DIR-3 KYC), and DSC association.',
+    category: 'BUSINESS & INDUSTRY',
+    description: 'Official Ministry of Corporate Affairs (MCA) V3 digital filing portal governing Private Limited / OPC company incorporation (SPICe+), LLP compliance, Director KYC (DIR-3), Charge filings, and statutory corporate registry records in India.',
+    authority: 'Ministry of Corporate Affairs (MCA), Government of India',
+    officialUrl: 'https://www.mca.gov.in/',
+    sourceType: 'Statutory Corporate Portal',
+    type: 'CENTRAL',
+    services: [
+      'MCA21 V3 Business & Registered User Login (FO User / Professional Role)',
+      'SPICe+ Part A & Part B Integrated Company Incorporation (PAN, TAN, EPFO, ESIC, GSTIN)',
+      'LLP V3 Web-Based Filing (FiLLiP, Form 3, Form 8 & Form 11 Annual Return)',
+      'DIR-3 KYC & DIR-3 KYC Web Annual Director Verification',
+      'DSC Association (emBridge / Signer) & SRN Fee Challan Payment Tracking'
+    ],
+    loginSteps: [
+      { step: 'Step 1: Verify Authentic mca.gov.in URL', detail: 'Open https://www.mca.gov.in/ and select "Sign In / Sign Up" from the top navigation bar (never enter MCA credentials on third-party lookalike domains).' },
+      { step: 'Step 2: Choose Registered User vs. Business User (V3)', detail: 'Select "Registered User" for basic name checks/RUN/SPICe+ initiation, or "Business User" (Director, Designated Partner, CA/CS/CMA, Manager) to submit statutory V3 e-Forms.' },
+      { step: 'Step 3: Upgrade V2 Login ID to V3 Account', detail: 'Existing V2 users must migrate using PAN + email OTP (one account per PAN across V3) and map their active Digital Signature Certificate (DSC) under Profile -> Associate DSC.' },
+      { step: 'Step 4: Complete Web-Form Filing & Pay SRN Challan', detail: 'Submit web-based V3 forms (FiLLiP, Form 8, AOC-4, MGT-7, DIR-3 KYC), affix Class-3 DSC token via emSigner, and save the Service Request Number (SRN) challan receipt.' }
+    ],
+    faqs: [
+      {
+        question: 'How do I log in to the MCA21 V3 portal for company or LLP filings?',
+        answer: 'Visit https://www.mca.gov.in/ and click "Sign In / Sign Up". Existing V2 users must merge/upgrade to a PAN-based Business User ID using email and mobile OTP, then install the MCA V3 emSigner/DSC utility to sign V3 web forms such as FiLLiP, Form 8, Form 11, or DIR-3 KYC.'
+      },
+      {
+        question: 'What is the difference between Registered User and Business User on MCA21 V3?',
+        answer: 'A Registered User on MCA21 V3 can browse public records, check company/LLP master data, and submit basic SPICe+ name reservations. A Business User account (linked to a valid PAN and Class-3 DSC) is mandatory for Directors, Designated Partners, and practicing Professionals (CA/CS/CMA) filing statutory LLP and Company V3 forms.'
+      },
+      {
+        question: 'How much are government fees and timeline for new company registration via SPICe+?',
+        answer: 'Under Zero-Fee incorporation rules for authorized capital up to ₹15 Lakh, MCA waives basic SPICe+ form fees (except stamp duty, which varies by state, and PAN/TAN issuance charges). Most error-free SPICe+ filings are approved by the Central Registration Centre (CRC) within 2 to 5 working days.'
+      },
+      {
+        question: 'What is the due date and penalty for missing annual DIR-3 KYC on MCA21 V3?',
+        answer: 'Every DIN holder whose DIN was allotted on or before March 31 must file DIR-3 KYC (or DIR-3 KYC Web if no email/mobile changed) by September 30 each financial year. Missing the deadline marks the DIN as "Deactivated due to non-filing of DIR-3 KYC" and attracts a mandatory ₹5,000 late reactivation fee.'
+      }
+    ],
+    lastVerified: '2026-12-10'
+  },
+  {
+    name: 'PFRDA Official Portal (pfrda.org.in)',
+    slug: 'pfrda-nps-portal',
+    aliasSlugs: ['pfrda-portal', 'nps-pfrda'],
+    seoTitle: 'PFRDA Official Portal (pfrda.org.in): NPS, APY & Pension Fund Rules Guide (2026)',
+    seoH1: 'PFRDA Official Portal (pfrda.org.in): NPS, APY & Pension Fund Rules Guide (2026)',
+    seoDescription: 'Complete 2026 guide to PFRDA (pfrda.org.in): National Pension System (NPS) Tier I & II, Atal Pension Yojana (APY), eNPS PRAN login, 60% lump-sum tax-free exit, and pension fund performance.',
+    category: 'FINANCE & INVESTMENT',
+    description: 'Statutory regulatory authority established under the PFRDA Act, 2013 to regulate the National Pension System (NPS), Unified Pension Scheme (UPS) norms, and Atal Pension Yojana (APY) across India.',
+    authority: 'Pension Fund Regulatory and Development Authority (PFRDA), Ministry of Finance',
+    officialUrl: 'https://www.pfrda.org.in/',
+    sourceType: 'Statutory Financial Regulator',
+    type: 'CENTRAL',
+    services: [
+      'National Pension System (NPS) Tier-I & Tier-II Regulations & Circulars',
+      'Atal Pension Yojana (APY) Guaranteed Pension (₹1,000–₹5,000/month) Oversight',
+      'Central Recordkeeping Agencies (Protean / KFintech / CAMS) & PoP Directory',
+      'Pension Fund Manager (PFM) Monthly NAV & Benchmark Returns Publication',
+      'CGMS Pension Grievance Redressal & NPS Exit / Annuity Norms'
+    ],
+    loginSteps: [
+      { step: 'Step 1: Verify Official PFRDA / eNPS Endpoints', detail: 'Read circulars on https://www.pfrda.org.in/ and open/access your PRAN through the official eNPS CRA portal (enps.nsdl.com, enps.kfintech.com, or camsnps.com).' },
+      { step: 'Step 2: Register or Log In Using 12-Digit PRAN', detail: 'New subscribers complete instant DigiLocker/Aadhaar e-KYC to generate a 12-digit PRAN; existing subscribers sign in with PRAN + password/OTP.' },
+      { step: 'Step 3: Choose Pension Fund Manager & Active/Auto Choice', detail: 'Select from 10+ PFRDA-regulated PFMs (SBI, HDFC, ICICI Prudential, UTI, Kotak, etc.) and allocate between Equity (Scheme E up to 75%), Corporate Debt (C), and Govt Securities (G).' },
+      { step: 'Step 4: Track Contributions & Statement of Transaction (SoT)', detail: 'Contribute online via D-Remit or UPI and download your annual Section 80CCD(1B) / 80CCD(2) tax statement directly from your CRA login.' }
+    ],
+    faqs: [
+      {
+        question: 'What is the difference between pfrda.org.in and eNPS CRA portals?',
+        answer: 'pfrda.org.in is the statutory regulator website publishing official circulars, Pension Fund Manager returns, exit regulations, and Atal Pension Yojana notifications. Individual subscribers open accounts and manage their 12-digit PRAN contributions online via PFRDA-authorized Central Recordkeeping Agencies (Protean, KFintech, or CAMS eNPS).'
+      },
+      {
+        question: 'What income tax deductions apply to NPS investments in 2026?',
+        answer: 'Under the Old Tax Regime, salaried/self-employed investors get up to ₹1.50 Lakh u/s 80CCD(1) (within the ₹1.5L 80C cap) plus an exclusive ₹50,000 deduction u/s 80CCD(1B). Under BOTH Old and New Tax Regimes, employer contributions up to 14% of Basic+DA (for New Regime salaried employees under Finance Act 2024 rules) qualify u/s 80CCD(2).'
+      },
+      {
+        question: 'How does NPS withdrawal work at age 60 under PFRDA exit rules?',
+        answer: 'Upon normal exit at age 60, up to 60% of the accumulated NPS corpus can be withdrawn as a 100% tax-free lump sum (or phased via SLW), while at least 40% must be used to purchase a life annuity from a PFRDA-empaneled insurer. If total corpus is ₹5 Lakh or less, 100% lump-sum withdrawal is allowed.'
+      },
+      {
+        question: 'Who is eligible for Atal Pension Yojana (APY) regulated by PFRDA?',
+        answer: 'Indian citizens aged 18 to 40 years with a savings bank or post office account who are NOT income tax payers (per the Oct 2022 rule) can join APY for a sovereign-guaranteed monthly pension of ₹1,000 to ₹5,000 starting at age 60.'
+      }
+    ],
+    lastVerified: '2026-12-10'
+  },
+  {
+    name: 'National Single Window System (NSWS)',
+    slug: 'national-single-window-system-nsws',
+    aliasSlugs: ['nsws', 'nsw-gov-in', 'nsws-gov-in'],
+    seoTitle: 'National Single Window System (NSWS — nsws.gov.in): Business Approvals & Login Guide (2026)',
+    seoH1: 'National Single Window System (NSWS — nsws.gov.in): Business Approvals & Login Guide (2026)',
+    seoDescription: 'Official 2026 guide to National Single Window System (nsws.gov.in): Know Your Approvals (KYA), 32 Central Ministry & State single-window business licenses, investor login & status tracking.',
+    category: 'BUSINESS & INDUSTRY',
+    description: 'Central Government digital single-window portal developed by DPIIT & Invest India enabling entrepreneurs, startups, and industrial units to identify and apply for Central Ministry and State/UT business approvals from one unified dashboard.',
+    authority: 'Department for Promotion of Industry and Internal Trade (DPIIT), Ministry of Commerce & Industry',
+    officialUrl: 'https://www.nsws.gov.in/',
+    sourceType: 'Single-Window Clearance Portal',
+    type: 'CENTRAL',
+    services: [
+      'Know Your Approvals (KYA) — Free Business License & NOC Identifier',
+      'Unified Common Registration & Investor Repository (No Duplicate Document Uploads)',
+      '32+ Central Ministries Integrated Approvals (DPIIT, MoEFCC PARIVESH, FSSAI, BIS, Legal Metrology)',
+      '29+ State/UT Single Window Portals Integration (MAITRI, Nivesh Mitra, GO-SWIFT, TS-iPASS)',
+      'PLI Scheme Application Tracking, Vehicle Scrapping Registration & Entity Locker'
+    ],
+    loginSteps: [
+      { step: 'Step 1: Run Know Your Approvals (KYA) Without Login', detail: 'Open https://www.nsws.gov.in/ and click "Know Your Approvals". Answer sector, state, entity type, and plant capacity questions to generate your customized Central + State license checklist.' },
+      { step: 'Step 2: Create Business User Account via PAN / MCA CIN', detail: 'Click "Login / Register" -> "Business User" and authenticate your company/LLP/proprietorship using PAN, MCA CIN/LLPIN, and Aadhaar mobile OTP.' },
+      { step: 'Step 3: Populate Common Registration Form & Investor Locker', detail: 'Upload incorporation certificate, GSTIN, Udyam certificate, and promoter KYC once inside the Investor Repository; NSWS auto-fills those fields across connected ministry forms.' },
+      { step: 'Step 4: Submit Approvals & Track SLA Timelines', detail: 'Add required Central/State clearances to your dashboard, pay statutory fees online, and track real-time department queries and approval certificates.' }
+    ],
+    faqs: [
+      {
+        question: 'What is the official website of the National Single Window System (NSWS)?',
+        answer: 'The official Government of India portal for the National Single Window System is https://www.nsws.gov.in/ (sometimes mistakenly searched as nsw.gov.in). It is jointly operated by DPIIT and Invest India.'
+      },
+      {
+        question: 'Is there any fee to register or use Know Your Approvals (KYA) on nsws.gov.in?',
+        answer: 'Registering an investor profile on nsws.gov.in and generating a full regulatory checklist via Know Your Approvals (KYA) is 100% free. Only official statutory application fees set by the respective Central Ministry or State Single Window department apply when submitting formal license requests.'
+      },
+      {
+        question: 'Which states and ministries are integrated on the NSWS portal?',
+        answer: 'Over 32 Central Ministries/Departments (including Environment/PARIVESH, Commerce/DGFT, DPIIT, Textiles, Food Processing, and Corporate Affairs) and 29+ State/UT single-window systems (including Maharashtra MAITRI, UP Nivesh Mitra, Gujarat IFP, Telangana TG-iPASS, Odisha GO-SWIFT, and Karnataka Udyog Mitra) are integrated with NSWS.'
+      },
+      {
+        question: 'Can MSMEs and startups use NSWS alongside Udyam Registration?',
+        answer: 'Yes. NSWS accepts Udyam Registration Numbers, PAN, GSTIN, and DPIIT Startup India profiles in its unified dashboard to help MSMEs obtain factory licenses, Pollution Control Board (CTO/CTE) consents, fire NOCs, and state industrial subsidies.'
+      }
+    ],
+    lastVerified: '2026-12-10'
+  },
   {
     name: 'Government of India Portal',
     category: 'CENTRAL GOVERNMENT',
@@ -263,7 +408,8 @@ export const addStateOfficialSources = (centralSources: OfficialSource[] = []): 
   return [...centralSources, ...stateOfficialSources];
 };
 
-export const getOfficialSourceSlug = (source: { name: string }): string => {
+export const getOfficialSourceSlug = (source: { name: string; slug?: string }): string => {
+  if (source.slug) return source.slug;
   return source.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -273,5 +419,8 @@ export const getOfficialSourceSlug = (source: { name: string }): string => {
 export const getOfficialSourceBySlug = (slug: string): OfficialSource | undefined => {
   const all = getAllOfficialSources();
   const normalizedSlug = slug.toLowerCase().trim();
-  return all.find(s => getOfficialSourceSlug(s) === normalizedSlug);
+  return (
+    all.find((s) => getOfficialSourceSlug(s) === normalizedSlug) ||
+    all.find((s) => Array.isArray(s.aliasSlugs) && s.aliasSlugs.includes(normalizedSlug))
+  );
 };
