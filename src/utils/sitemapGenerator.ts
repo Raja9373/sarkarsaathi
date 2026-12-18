@@ -11,9 +11,21 @@ import { subsidyRepository } from '../infrastructure/repositories/SubsidyReposit
 import { questionRepository } from '../infrastructure/repositories/QuestionRepository';
 import { editorialGuides } from '../data/editorialGuidesData';
 import { getAllOfficialSources, getOfficialSourceSlug, stateOfficialSources } from './officialSources';
-import { isIndexableOpportunity } from './seoQualityGate';
+import {
+  isIndexableOpportunity,
+  isIndexableInvestment,
+  isIndexableOfficialSource
+} from './seoQualityGate';
 
 export const BASE_SITE_URL = 'https://sarkarsaathi.org';
+export const SITEMAP_LASTMOD = '2026-12-18';
+
+export const SITEMAP_CHILD_FILES = [
+  'sitemap-core-guides.xml',
+  'sitemap-schemes-subsidies.xml',
+  'sitemap-states-opportunities.xml',
+  'sitemap-questions.xml',
+] as const;
 
 /**
  * Escapes special characters for XML compliance.
@@ -32,7 +44,8 @@ export const escapeXml = (str: string): string => {
 };
 
 /**
- * Phase 10A Protection: Excludes search, filter, and query parameter URLs from sitemap index.
+ * Phase 10A & Indexing Hygiene:
+ * Excludes search, filter, language/state query variants, and fragment URLs from XML sitemaps.
  */
 export const isExcludedSearchOrFilterUrl = (url: string): boolean => {
   if (url.includes('?') || url.includes('#')) {
@@ -98,139 +111,199 @@ export const SECTOR_ROUTES = [
   'quantum-technologies-deep-tech'
 ];
 
-/**
- * Aggregates all route paths by iterating through the repositories
- * (investmentRepository, investmentSchemeRepository, opportunityRepository,
- * tenderRepository, newsRepository, subsidyRepository, and questionRepository)
- * as well as official sources and static pages in App.tsx.
- *
- * Returns a string representing a valid XML sitemap.
- */
-export const generateSitemap = (): string => {
-  const urlSet: Set<string> = new Set();
+function wrapUrlsetXml(urls: string[], lastModDate: string = SITEMAP_LASTMOD): string {
+  const urlXmlNodes = urls
+    .map((url) => `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastModDate}</lastmod>\n  </url>`)
+    .join('\n');
 
-  // 1. Static Pages defined in App.tsx
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urlXmlNodes}
+</urlset>`;
+}
+
+export interface CategorizedSitemapBundle {
+  sitemapIndexXml: string;
+  consolidatedXml: string;
+  childSitemaps: Record<string, string>;
+  totalUrls: number;
+  counts: {
+    coreGuides: number;
+    schemesSubsidies: number;
+    statesOpportunities: number;
+    questions: number;
+  };
+}
+
+/**
+ * Builds pruned, high-value canonical URLs split into focused child XML sitemaps
+ * referenced by public/sitemap-index.xml, plus a consolidated public/sitemap.xml.
+ *
+ * Pruned & excluded from sitemaps:
+ * - Bulk templated opportunity doorways (~10,438 records)
+ * - Quarantined / unverified subsidy records (996 records)
+ * - Duplicate, corporate/NBFC NCD, mutual fund, and near-duplicate SDL stubs (~180 records)
+ * - State portal link-out duplicates already covered by /opportunities/state/:state (36 records)
+ * - Search, filter, ?lang=, ?state=, ?search= query variants and 404/admin/saved routes
+ */
+export const buildCategorizedSitemaps = (): CategorizedSitemapBundle => {
+  const globalSeen = new Set<string>();
+  const coreGuidesUrls: string[] = [];
+  const schemesSubsidiesUrls: string[] = [];
+  const statesOpportunitiesUrls: string[] = [];
+  const questionsUrls: string[] = [];
+
+  const pushUnique = (bucket: string[], rawUrl: string) => {
+    if (isExcludedSearchOrFilterUrl(rawUrl) || !rawUrl.startsWith(`${BASE_SITE_URL}/`)) {
+      return;
+    }
+    if (!globalSeen.has(rawUrl)) {
+      globalSeen.add(rawUrl);
+      bucket.push(rawUrl);
+    }
+  };
+
+  // Bucket 1: Static Hubs, Editorial Handbooks & Verified Central Statutory Portals
   STATIC_APP_ROUTES.forEach((route) => {
-    if (!isExcludedSearchOrFilterUrl(route)) {
-      const cleanPath = route === '/' ? '/' : route;
-      urlSet.add(`${BASE_SITE_URL}${cleanPath}`);
+    const cleanPath = route === '/' ? '/' : route;
+    pushUnique(coreGuidesUrls, `${BASE_SITE_URL}${cleanPath}`);
+  });
+
+  editorialGuides.forEach((g) => {
+    if (g.slug) {
+      pushUnique(coreGuidesUrls, `${BASE_SITE_URL}/guides/${g.slug}`);
     }
   });
 
-  // 2. State Landing Pages
+  getAllOfficialSources()
+    .filter((s) => isIndexableOfficialSource(s))
+    .forEach((s) => {
+      const slug = getOfficialSourceSlug(s);
+      if (slug) {
+        pushUnique(coreGuidesUrls, `${BASE_SITE_URL}/official-sources/${slug}`);
+      }
+    });
+
+  // Bucket 2: Verified Subsidies, Investment Schemes & Indexable Sovereign Investments
+  subsidyRepository
+    .getAll(true)
+    .filter((i: any) => i.publicationState === 'PUBLISHED' || i.verificationStatus === 'VERIFIED')
+    .forEach((sub: any) => {
+      const slug = sub.slug || sub.id;
+      if (slug) pushUnique(schemesSubsidiesUrls, `${BASE_SITE_URL}/subsidies/${slug}`);
+    });
+
+  investmentSchemeRepository.getAll().forEach((sc: any) => {
+    const slug = sc.slug || sc.id;
+    if (slug) pushUnique(schemesSubsidiesUrls, `${BASE_SITE_URL}/investment-schemes/${slug}`);
+  });
+
+  investmentRepository
+    .getAll()
+    .filter((inv: any) => isIndexableInvestment(inv))
+    .forEach((inv: any) => {
+      const slug = inv.slug || inv.id;
+      if (slug) pushUnique(schemesSubsidiesUrls, `${BASE_SITE_URL}/investments/${slug}`);
+    });
+
+  // Bucket 3: State Hubs, Sector Hubs, Curated Opportunities, Tenders & Policy News
   stateOfficialSources.forEach((s) => {
     if (s.state) {
       const stateSlug = s.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       if (stateSlug) {
-        const url = `${BASE_SITE_URL}/opportunities/state/${stateSlug}`;
-        if (!isExcludedSearchOrFilterUrl(url)) {
-          urlSet.add(url);
-        }
+        pushUnique(statesOpportunitiesUrls, `${BASE_SITE_URL}/opportunities/state/${stateSlug}`);
       }
     }
   });
 
-  // 3. Sector Landing Pages
   SECTOR_ROUTES.forEach((sec) => {
-    const url = `${BASE_SITE_URL}/opportunities/sector/${sec}`;
-    if (!isExcludedSearchOrFilterUrl(url)) {
-      urlSet.add(url);
+    pushUnique(statesOpportunitiesUrls, `${BASE_SITE_URL}/opportunities/sector/${sec}`);
+  });
+
+  opportunityRepository
+    .getAll()
+    .filter((o: any) => isIndexableOpportunity(o))
+    .forEach((o: any) => {
+      const slug = o.slug || o.id;
+      if (slug) pushUnique(statesOpportunitiesUrls, `${BASE_SITE_URL}/opportunities/${slug}`);
+    });
+
+  tenderRepository.getAll().forEach((t: any) => {
+    const slug = t.slug || t.id;
+    if (slug) pushUnique(statesOpportunitiesUrls, `${BASE_SITE_URL}/tenders/${slug}`);
+  });
+
+  newsRepository.getAll().forEach((n: any) => {
+    const slug = n.slug || n.id;
+    if (slug) pushUnique(statesOpportunitiesUrls, `${BASE_SITE_URL}/news/${slug}`);
+  });
+
+  // Bucket 4: Verified Multilingual Citizen Q&A Knowledge Base
+  questionRepository.getAll(true).forEach((q) => {
+    if (q.slug) {
+      pushUnique(questionsUrls, `${BASE_SITE_URL}/questions/${q.slug}`);
     }
   });
 
-  // 4. Repositories
-  const repoMapping: Array<{
-    repo: { getAll(publishedOnly?: boolean): any[] };
-    basePath: string;
-    publishedOnly?: boolean;
-  }> = [
-    { repo: investmentRepository, basePath: '/investments' },
-    { repo: investmentSchemeRepository, basePath: '/investment-schemes' },
-    { repo: opportunityRepository, basePath: '/opportunities' },
-    { repo: tenderRepository, basePath: '/tenders' },
-    { repo: newsRepository, basePath: '/news' },
-    { repo: subsidyRepository, basePath: '/subsidies', publishedOnly: true }
+  const childSitemaps: Record<string, string> = {
+    'sitemap-core-guides.xml': wrapUrlsetXml(coreGuidesUrls),
+    'sitemap-schemes-subsidies.xml': wrapUrlsetXml(schemesSubsidiesUrls),
+    'sitemap-states-opportunities.xml': wrapUrlsetXml(statesOpportunitiesUrls),
+    'sitemap-questions.xml': wrapUrlsetXml(questionsUrls),
+  };
+
+  const sitemapIndexXml = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${SITEMAP_CHILD_FILES.map(
+  (filename) =>
+    `  <sitemap>\n    <loc>${escapeXml(`${BASE_SITE_URL}/${filename}`)}</loc>\n    <lastmod>${SITEMAP_LASTMOD}</lastmod>\n  </sitemap>`
+).join('\n')}
+</sitemapindex>`;
+
+  const allUrls = [
+    ...coreGuidesUrls,
+    ...schemesSubsidiesUrls,
+    ...statesOpportunitiesUrls,
+    ...questionsUrls,
   ];
 
-  repoMapping.forEach(({ repo, basePath, publishedOnly }) => {
-    const rawItems = publishedOnly ? repo.getAll(true) : repo.getAll();
-    // Phase 9 & Programmatic Quality Gate Safeguard:
-    // Exclude quarantined/unverified subsidies AND mass-templated bulk opportunity pages from public sitemap
-    let items = publishedOnly
-      ? rawItems.filter((i: any) => i.publicationState === 'PUBLISHED' || i.verificationStatus === 'VERIFIED')
-      : rawItems;
+  const consolidatedXml = wrapUrlsetXml(allUrls);
 
-    if (basePath === '/opportunities') {
-      items = items.filter((i: any) => isIndexableOpportunity(i));
-    }
+  return {
+    sitemapIndexXml,
+    consolidatedXml,
+    childSitemaps,
+    totalUrls: allUrls.length,
+    counts: {
+      coreGuides: coreGuidesUrls.length,
+      schemesSubsidies: schemesSubsidiesUrls.length,
+      statesOpportunities: statesOpportunitiesUrls.length,
+      questions: questionsUrls.length,
+    },
+  };
+};
 
-    items.forEach((item: any) => {
-      const slug = item.slug || item.id;
-      if (slug) {
-        const url = `${BASE_SITE_URL}${basePath}/${slug}`;
-        if (!isExcludedSearchOrFilterUrl(url) && url.startsWith(`${BASE_SITE_URL}/`)) {
-          urlSet.add(url);
-        }
-      }
-    });
-  });
+/**
+ * Generates and writes public/sitemap.xml, public/sitemap-index.xml, and child sitemaps
+ * when executed in Node, returning the consolidated XML sitemap string.
+ */
+export const generateSitemap = (): string => {
+  const bundle = buildCategorizedSitemaps();
 
-  // 5. Question Repository (questions)
-  const publishedQuestions = questionRepository.getAll(true);
-  publishedQuestions.forEach((q) => {
-    if (q.slug) {
-      const url = `${BASE_SITE_URL}/questions/${q.slug}`;
-      if (!isExcludedSearchOrFilterUrl(url) && url.startsWith(`${BASE_SITE_URL}/`)) {
-        urlSet.add(url);
-      }
-    }
-  });
-
-  // 6. Official Sources (All verified Central, State, and UT government portals)
-  const officialSources = getAllOfficialSources();
-  officialSources.forEach((s) => {
-    const slug = getOfficialSourceSlug(s);
-    if (slug) {
-      const url = `${BASE_SITE_URL}/official-sources/${slug}`;
-      if (!isExcludedSearchOrFilterUrl(url) && url.startsWith(`${BASE_SITE_URL}/`)) {
-        urlSet.add(url);
-      }
-    }
-  });
-
-  // 7. Editorial Handbooks & Guides
-  editorialGuides.forEach((g) => {
-    if (g.slug) {
-      const url = `${BASE_SITE_URL}/guides/${g.slug}`;
-      if (!isExcludedSearchOrFilterUrl(url) && url.startsWith(`${BASE_SITE_URL}/`)) {
-        urlSet.add(url);
-      }
-    }
-  });
-
-  const validUrls = Array.from(urlSet);
-  const lastModDate = '2026-12-08';
-
-  const urlXmlNodes = validUrls
-    .map((url) => `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastModDate}</lastmod>\n  </url>`)
-    .join('\n');
-
-  const xmlSitemapString = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urlXmlNodes}
-</urlset>`;
-
-  // Write to public/sitemap.xml if running in Node environment
   try {
     if (typeof process !== 'undefined' && process.cwd) {
-      const outputPath = path.join(process.cwd(), 'public', 'sitemap.xml');
-      fs.writeFileSync(outputPath, xmlSitemapString, 'utf8');
+      const publicDir = path.join(process.cwd(), 'public');
+      fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), bundle.consolidatedXml, 'utf8');
+      fs.writeFileSync(path.join(publicDir, 'sitemap-index.xml'), bundle.sitemapIndexXml, 'utf8');
+      for (const [filename, xml] of Object.entries(bundle.childSitemaps)) {
+        fs.writeFileSync(path.join(publicDir, filename), xml, 'utf8');
+      }
     }
   } catch {
     // Non-node environment
   }
 
-  return xmlSitemapString;
+  return bundle.consolidatedXml;
 };
 
 export const generateSitemapXml = generateSitemap;

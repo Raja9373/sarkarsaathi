@@ -47,6 +47,28 @@ export function isIndexableOpportunity(opp: Partial<Opportunity> | null | undefi
   return true;
 }
 
+export const PRIORITY_GSC_OPP_SLUGS = new Set<string>([
+  'ntpc-power-project-50',
+  'pidb-industrial-project-1',
+  'invest-india-project-1',
+  'mospi-paimana-infrastructure-project-3-road-transport-highways',
+  'pharma-infrastructure-project-19',
+  'haryana-industrial-investment-project-79',
+  'gidc-infrastructure-project-10',
+  'mospi-paimana-infrastructure-project-689-coal',
+  'delhi-urban-tech-logistics-project-40',
+  'dfccil-freight-project-49',
+  'pm-mitra-textile-park-70',
+  'union-territory-investment-project-18',
+  'state-energy-infrastructure-project-85',
+]);
+
+export function isIndexableOpportunityOrPriority(opp: Partial<Opportunity> | null | undefined): boolean {
+  if (!opp) return false;
+  const slug = String(opp.slug || '').trim().toLowerCase();
+  return isIndexableOpportunity(opp) || PRIORITY_GSC_OPP_SLUGS.has(slug);
+}
+
 /**
  * Sovereign & Statutory Investment Indexation Gate
  *
@@ -84,6 +106,8 @@ const EXPLICIT_INDEXABLE_INVESTMENT_SLUGS = new Set<string>([
   'sbi-long-term-infrastructure-bonds',
   'powergrid-invit',
   'national-highways-infra-trust',
+  'tamil-nadu-state-development-loan',
+  'karnataka-state-development-loan',
 ]);
 
 const EXCLUDED_DUPLICATE_OR_THIN_INVESTMENT_SLUGS = new Set<string>([

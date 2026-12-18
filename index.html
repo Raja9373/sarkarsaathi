@@ -31,14 +31,17 @@
           var pathname = window.location.pathname || '/';
           var search = window.location.search || '';
           var params = new URLSearchParams(search);
-          var hasSearchFilterQuery = ['search', 'q', 'filter'].some(function(key) {
+          var hasSearchFilterQuery = [
+            'search', 'q', 'filter', 'lang', 'state', 'sector', 'category', 'sort', 'page'
+          ].some(function(key) {
             var val = params.get(key);
             return val !== null && val.trim() !== '';
           });
           var isNonIndexRoute =
             pathname === '/search' || pathname.indexOf('/search/') === 0 ||
             pathname === '/admin' || pathname.indexOf('/admin/') === 0 ||
-            pathname === '/404' || pathname === '/saved' || pathname === '/recently-viewed';
+            pathname === '/404' || pathname === '/410' ||
+            pathname === '/saved' || pathname === '/recently-viewed';
 
           if (hasSearchFilterQuery || isNonIndexRoute) {
             ['robots', 'googlebot', 'bingbot'].forEach(function(name) {

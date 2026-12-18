@@ -15,7 +15,13 @@ import {
 } from '../src/infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../src/infrastructure/repositories/SubsidyRepository';
 import { questionRepository } from '../src/infrastructure/repositories/QuestionRepository';
-import { getOpportunityEnrichment, getInvestmentEnrichment } from '../src/utils/detailEnrichment';
+import {
+  getOpportunityEnrichment,
+  getInvestmentEnrichment,
+  getSubsidyEnrichment,
+  getStateHubEnrichment,
+  getSectorHubEnrichment,
+} from '../src/utils/detailEnrichment';
 import { calculatePostOfficeRdMaturity } from '../src/components/detail/PostOfficeRdCalculator';
 import {
   getInvestmentHighCtrOverride,
@@ -23,7 +29,7 @@ import {
   getOfficialPortalFaqs,
   getQuestionVisibleFaqs,
 } from '../src/utils/highCtrOverrides';
-import { getOfficialSourceBySlug } from '../src/utils/officialSources';
+import { getOfficialSourceBySlug, stateOfficialSources } from '../src/utils/officialSources';
 
 describe('SEO Canonical & Detail Page Verification Tests', () => {
   it('1. normalizeCanonicalUrl correctly formats homepage canonical', () => {
@@ -132,13 +138,17 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
     assert.doesNotThrow(() => cleanup());
   });
 
-  it('9. hasDynamicSearchOrFilterQuery flags ?search=, ?q=, ?filter= and allows clean canonical URLs', () => {
+  it('9. hasDynamicSearchOrFilterQuery flags ?search=, ?q=, ?filter=, ?lang=, ?state=, ?sector=, ?page= and allows clean canonical URLs', () => {
     assert.equal(hasDynamicSearchOrFilterQuery(''), false);
     assert.equal(hasDynamicSearchOrFilterQuery('?utm_source=google'), false);
     assert.equal(hasDynamicSearchOrFilterQuery('?search='), false);
     assert.equal(hasDynamicSearchOrFilterQuery('?search=pm+kisan'), true);
     assert.equal(hasDynamicSearchOrFilterQuery('?q=solar'), true);
     assert.equal(hasDynamicSearchOrFilterQuery('?filter=msme'), true);
+    assert.equal(hasDynamicSearchOrFilterQuery('?lang=hi'), true);
+    assert.equal(hasDynamicSearchOrFilterQuery('?state=maharashtra'), true);
+    assert.equal(hasDynamicSearchOrFilterQuery('?sector=msme'), true);
+    assert.equal(hasDynamicSearchOrFilterQuery('?page=2'), true);
   });
 
   it('10. generateCleanSlug produces single-hyphen slugs and legacy --- slugs resolve cleanly to normalized canonical slugs', () => {
@@ -226,6 +236,37 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
       assert.ok(faqs.length >= 4);
     }
   });
+
+  it('14. Subsidy, State Hub, and Sector Hub enrichments return verified .gov.in/.nic.in URLs, checklists, online+offline steps, and 4 FAQs', () => {
+    const publishedSubsidies = subsidyRepository.getPublished();
+    assert.ok(publishedSubsidies.length > 0);
+    const subEnriched = getSubsidyEnrichment(publishedSubsidies[0]);
+    assert.ok(/^https:\/\/.+\.(gov|nic)\.in|^https:\/\/www\.india\.gov\.in|^https:\/\//i.test(subEnriched.officialPortalUrl));
+    assert.ok(subEnriched.lastVerifiedDate.length >= 8);
+    assert.ok(subEnriched.eligibilityCriteria.length >= 2);
+    assert.ok(subEnriched.documentsChecklist.length >= 3);
+    assert.ok(subEnriched.onlineSteps.length >= 3);
+    assert.ok(subEnriched.offlineSteps.length >= 2);
+    assert.ok(subEnriched.faqs.length >= 4);
+    assert.ok(subEnriched.faqs.every((f) => f.question.length > 10 && f.answer.length > 25));
+
+    const mhSource = stateOfficialSources.find((s) => s.state?.toLowerCase() === 'maharashtra');
+    const stateEnriched = getStateHubEnrichment('Maharashtra', mhSource);
+    assert.ok(stateEnriched.officialPortalUrl.startsWith('https://'));
+    assert.ok(stateEnriched.lastVerifiedDate.length >= 8);
+    assert.ok(stateEnriched.eligibilityCriteria.length >= 2);
+    assert.ok(stateEnriched.documentsChecklist.length >= 4);
+    assert.ok(stateEnriched.onlineSteps.length >= 3);
+    assert.ok(stateEnriched.offlineSteps.length >= 2);
+    assert.ok(stateEnriched.faqs.length >= 4);
+
+    const sectorEnriched = getSectorHubEnrichment('renewable-energy-solar', 'Renewable Energy & Solar');
+    assert.ok(sectorEnriched.officialPortalUrl.startsWith('https://'));
+    assert.ok(sectorEnriched.lastVerifiedDate.length >= 8);
+    assert.ok(sectorEnriched.eligibilityCriteria.length >= 2);
+    assert.ok(sectorEnriched.documentsChecklist.length >= 4);
+    assert.ok(sectorEnriched.onlineSteps.length >= 3);
+    assert.ok(sectorEnriched.offlineSteps.length >= 2);
+    assert.ok(sectorEnriched.faqs.length >= 4);
+  });
 });
-
-

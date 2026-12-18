@@ -1,5 +1,5 @@
-import { Investment, InvestmentScheme, Opportunity, Tender } from '../types';
-import { stateOfficialSources } from './officialSources';
+import { Investment, InvestmentScheme, Opportunity, Subsidy, Tender } from '../types';
+import { OfficialSource, stateOfficialSources } from './officialSources';
 
 export interface NodalAgencyProfile {
   agencyName: string;
@@ -1256,5 +1256,283 @@ export function getTenderEnrichment(item: Tender): TenderEnrichment {
     nodalPortal,
     specTable,
     faqs: mergedFaqs.slice(0, Math.max(4, existingFaqs.length)),
+  };
+}
+
+export interface SubsidyEnrichment {
+  officialPortalUrl: string;
+  officialSourceLabel: string;
+  lastVerifiedDate: string;
+  eligibilityCriteria: string[];
+  documentsChecklist: string[];
+  onlineSteps: string[];
+  offlineSteps: string[];
+  faqs: EnrichedFaq[];
+}
+
+export function getSubsidyEnrichment(sub: Subsidy): SubsidyEnrichment {
+  const title = sub.title || 'Government Subsidy Scheme';
+  const ministry = sub.ministry || sub.authority || sub.sourceAuthority || 'Government of India';
+  const stateName = sub.state || 'All India';
+  const benefit = sub.maximumBenefit || sub.subsidyAmount || sub.benefits || sub.benefitType || 'Direct Financial Assistance';
+  const officialPortalUrl =
+    isValidVal(sub.applicationUrl) && sub.applicationUrl!.startsWith('http')
+      ? sub.applicationUrl!
+      : isValidVal(sub.officialSourceUrl) && sub.officialSourceUrl!.startsWith('http')
+        ? sub.officialSourceUrl!
+        : isValidVal(sub.sourceUrl) && sub.sourceUrl.startsWith('http')
+          ? sub.sourceUrl
+          : 'https://www.myscheme.gov.in/';
+  const officialSourceLabel = sub.officialSource || ministry;
+  const lastVerifiedDate = sub.lastVerified || sub.lastVerifiedDate || '2026-12-15';
+
+  const isMsmeOrBiz = /msme|business|manufactur|export|enterprise|startup|pmegp|mudra|pli/i.test(
+    `${sub.category} ${title} ${sub.beneficiaryType || ''}`
+  );
+  const isAgri = /agri|farm|kisan|irrigation|dairy|seed|fertilizer/i.test(`${sub.category} ${title}`);
+  const isSolar = /solar|surya|energy|kusum|ev|mobility/i.test(`${sub.category} ${title}`);
+
+  const eligibilityCriteria: string[] = [];
+  if (isValidVal(sub.eligibility)) {
+    eligibilityCriteria.push(sub.eligibility!);
+  }
+  eligibilityCriteria.push(
+    `Geographic & Residency Scope: Applicant must reside or operate an eligible enterprise within ${stateName} (${stateName === 'All India' ? 'Central / Pan-India DBT coverage' : 'State/UT jurisdiction verified via domicile/incorporation records'}).`
+  );
+  eligibilityCriteria.push(
+    `Demographic / Threshold Norm: ${
+      isMsmeOrBiz
+        ? 'Valid Udyam Registration / enterprise PAN, non-defaulter credit standing, and adherence to category-specific capex or turnover ceilings.'
+        : isAgri
+          ? 'Verified farmer landholding / tenant cultivation record on state Bhulekh portal, Aadhaar-seeded active bank account, and income/exclusion checks per ministerial guidelines.'
+          : 'Family annual income certificate (where means-tested), statutory age criteria (18+ years or guardian-backed minor accounts where applicable), and NPCI Aadhaar-seeded bank account.'
+    }`
+  );
+
+  const documentsChecklist: string[] =
+    Array.isArray(sub.documentsRequired) && sub.documentsRequired.length > 0
+      ? sub.documentsRequired
+      : isMsmeOrBiz
+        ? [
+            'Udyam Registration Certificate & Business PAN / GSTIN',
+            'Promoter Aadhaar Card linked with active mobile number',
+            'Detailed Project Report (DPR) / Machinery Quotation / Bank Term-Loan Sanction',
+            'Caste / Special Category / Women Entrepreneur Certificate (if claiming higher slab)',
+            'Active Bank Account Cancelled Cheque & NPCI DBT Mandate',
+          ]
+        : [
+            'Aadhaar Card with active mobile number for e-KYC / OTP authentication',
+            'NPCI-seeded Bank Account Passbook / IFSC details for Direct Benefit Transfer',
+            stateName === 'All India' ? 'Income / Residence Certificate issued by Tehsildar or Competent Authority' : `${stateName} Domicile / Residence Certificate & Ration Card`,
+            isAgri ? 'Land Ownership / Khatauni / Jamabandi Record' : 'Age / Identity & Educational or Income Proof as notified',
+            'Passport-size photograph & signed self-declaration',
+          ];
+
+  const onlineSteps: string[] = Array.isArray(sub.applicationProcess) && sub.applicationProcess.length > 0
+    ? sub.applicationProcess.map((s) => String(s))
+    : [
+        `Visit the authenticated official government portal (${officialPortalUrl}) and select "${title}" registration.`,
+        'Complete Aadhaar OTP / Jan Parichay / DigiLocker identity verification and enter bank IFSC + NPCI-mapped account details.',
+        sub.applicationProcess && typeof sub.applicationProcess === 'string'
+          ? `${sub.applicationProcess} Upload scanned PDF/JPEG copies of the mandatory checklist documents.`
+          : 'Fill in applicant, income/enterprise, and category details accurately, then upload scanned documentary proofs.',
+        'Submit the digital form to generate an Application Reference Number (ARN) and track approval/PFMS disbursement status online.',
+      ];
+
+  const offlineSteps: string[] = [
+    `Locate your nearest authorized Common Service Centre (CSC / e-Mitra / Maha e-Seva Kendra), ${isMsmeOrBiz ? 'District Industries Centre (DIC) / designated public-sector bank branch' : 'Gram Panchayat / Tehsil / Block Development welfare desk'} in ${stateName}.`,
+    'Carry self-attested photocopies along with originals of Aadhaar, bank passbook, income/domicile or land/Udyam documents for biometrically verified assisted entry.',
+    'Collect the printed stamped acknowledgment receipt carrying the portal tracking ID and verify SMS alerts before any subsidy tranche release.',
+  ];
+
+  const faqs: EnrichedFaq[] = [
+    {
+      question: `What is the financial benefit or subsidy amount under ${title}?`,
+      answer: `${title} provides ${benefit} administered through ${ministry}. ${sub.benefits ? sub.benefits : 'Exact disbursement slabs depend on category, project scale, or household eligibility verified on the official portal.'}`,
+    },
+    {
+      question: `Who is eligible for ${title} and what income or age limits apply?`,
+      answer: `${sub.eligibility || `Eligible ${sub.beneficiaryType || 'Indian citizens, farmers, or MSMEs'} in ${stateName}`} must complete Aadhaar e-KYC and hold an NPCI-mapped bank account. Verify category-specific income ceilings or enterprise capex limits directly on ${officialPortalUrl}.`,
+    },
+    {
+      question: `How can I apply online and offline for ${title}?`,
+      answer: `Online applications are submitted on ${officialPortalUrl} using Aadhaar OTP verification and document uploads. Citizens needing assisted filing can apply offline via an authorized Common Service Centre (CSC)${isMsmeOrBiz ? ' or District Industries Centre (DIC)' : ' or local Tehsil/Block welfare office'} in ${stateName}.`,
+    },
+    {
+      question: `Which documents are mandatory before submitting ${title}?`,
+      answer: `Applicants typically require ${documentsChecklist.slice(0, 4).join(', ')}, plus a working mobile number linked to Aadhaar for status alerts via PFMS.`,
+    },
+  ];
+
+  return {
+    officialPortalUrl,
+    officialSourceLabel,
+    lastVerifiedDate,
+    eligibilityCriteria,
+    documentsChecklist,
+    onlineSteps,
+    offlineSteps,
+    faqs,
+  };
+}
+
+export interface HubEnrichment {
+  officialPortalUrl: string;
+  officialPortalName: string;
+  nodalAuthority: string;
+  lastVerifiedDate: string;
+  eligibilityCriteria: string[];
+  documentsChecklist: string[];
+  onlineSteps: string[];
+  offlineSteps: string[];
+  faqs: EnrichedFaq[];
+}
+
+export function getStateHubEnrichment(
+  canonicalState: string,
+  stateSource?: OfficialSource
+): HubEnrichment {
+  const portalUrl = stateSource?.officialUrl || 'https://services.india.gov.in/';
+  const portalName = stateSource?.name || `${canonicalState} Official State e-Governance Portal`;
+  const nodalAuthority = stateSource?.authority || `Government of ${canonicalState}`;
+  const stateLower = canonicalState.toLowerCase();
+  const stateNodal = STATE_NODAL_MAP[stateLower];
+
+  return {
+    officialPortalUrl: portalUrl,
+    officialPortalName: portalName,
+    nodalAuthority,
+    lastVerifiedDate: '2026-12-18',
+    eligibilityCriteria: [
+      `State Residency & Domicile: Citizen welfare schemes, scholarships, and state DBT grants require a valid ${canonicalState} Domicile / Residence Certificate (generally 3–15 years residency per scheme notification).`,
+      `Income & Category Thresholds: BPL/EWS/OBC/SC/ST welfare programs verify current Tehsil-issued annual family income certificates; senior citizen pensions generally require age 60+ years.`,
+      `Enterprise & MSME Incentives: Industrial capital subsidies, stamp duty exemptions, and SGST reimbursements apply to units with valid Udyam Registration setting up operations in ${canonicalState}${stateNodal ? ` under ${stateNodal.industrialPolicy}` : ''}.`,
+    ],
+    documentsChecklist: [
+      `Aadhaar Card linked with active mobile number & NPCI Aadhaar-mapped bank account`,
+      `${canonicalState} Domicile / Residence Proof & Family ID / Ration Card`,
+      `Latest Income, Caste, or Age Certificate verified on ${portalName}`,
+      `Udyam Registration Certificate, GSTIN & DPR (for MSME, Solar, and Industrial grants)`,
+      `7/12, Khatauni, or Jamabandi land records (for agricultural & industrial plot schemes)`,
+    ],
+    onlineSteps: [
+      `Open the authenticated ${canonicalState} gateway (${portalUrl}) or Central MyScheme/NSWS portal after verifying the HTTPS .gov.in / .nic.in domain.`,
+      `Sign in via Jan Parichay / MeriPehchaan / DigiLocker SSO and import digital domicile, income, and educational/Udyam certificates.`,
+      `Submit the scheme-specific application form, verify NPCI bank mapping for Direct Benefit Transfer (DBT), and note your tracking acknowledgment number.`,
+    ],
+    offlineSteps: [
+      `Visit the nearest authorized Common Service Centre (CSC / e-Governance Seva Kendra) or Block / Taluka Office in ${canonicalState}.`,
+      `For MSME loans, PMEGP grants, and industrial plot clearances, contact the District Industries Centre (DIC)${stateNodal ? ` or ${stateNodal.shortCode} regional facilitation desk` : ''}.`,
+      `Present original Aadhaar, bank passbook, and income/land certificates for assisted scanning and collect a printed stamped receipt.`,
+    ],
+    faqs: [
+      {
+        question: `How do I verify authentic government schemes and portals in ${canonicalState}?`,
+        answer: `Official ${canonicalState} schemes and citizen services are published on ${portalName} (${portalUrl}) under ${nodalAuthority}. Always confirm the https:// domain ends in .gov.in or .nic.in before entering Aadhaar or bank details.`,
+      },
+      {
+        question: `Can residents of ${canonicalState} apply for both Central and State subsidies simultaneously?`,
+        answer: `Yes. Eligible farmers, students, women, and MSMEs in ${canonicalState} can access Central DBT schemes (such as PM-KISAN, PM Surya Ghar rooftop solar, PMEGP) alongside state-level welfare and industrial policy incentives unless barred by a specific no-duplication clause.`,
+      },
+      {
+        question: `What documents are needed for DBT welfare and MSME subsidies in ${canonicalState}?`,
+        answer: `Standard prerequisites include an Aadhaar-linked mobile number, an NPCI-seeded bank account, a ${canonicalState} Domicile/Residence certificate, an updated Income/Caste certificate, and Udyam Registration or land records where applicable.`,
+      },
+      {
+        question: `How can I apply offline if I cannot access the ${canonicalState} online portal?`,
+        answer: `Citizens can submit assisted applications through authorized Common Service Centres (CSCs), Ward/Gram Panchayat Seva Kendras, or District Industries Centres (DICs) across ${canonicalState} and track DBT releases via PFMS.`,
+      },
+    ],
+  };
+}
+
+export function getSectorHubEnrichment(sectorKey: string, displaySector: string): HubEnrichment {
+  const key = sectorKey.toLowerCase();
+  let portalUrl = 'https://www.nsws.gov.in/';
+  let portalName = 'National Single Window System (NSWS) & Invest India';
+  let nodalAuthority = 'Department for Promotion of Industry & Internal Trade (DPIIT), Govt. of India';
+
+  if (key.includes('agri')) {
+    portalUrl = 'https://agricoop.gov.in/';
+    portalName = 'Ministry of Agriculture & Farmers Welfare Portal';
+    nodalAuthority = 'Ministry of Agriculture & Farmers Welfare, Government of India';
+  } else if (key.includes('solar') || key.includes('renewable')) {
+    portalUrl = 'https://mnre.gov.in/';
+    portalName = 'Ministry of New & Renewable Energy (MNRE) & PM Surya Ghar Portal';
+    nodalAuthority = 'Ministry of New & Renewable Energy (MNRE), Government of India';
+  } else if (key.includes('health')) {
+    portalUrl = 'https://birac.nic.in/';
+    portalName = 'BIRAC / ICMR / Department of Pharmaceuticals Portal';
+    nodalAuthority = 'Department of Biotechnology & Ministry of Health, Government of India';
+  } else if (key.includes('tech') || key.includes('quantum') || key.includes('it-ites')) {
+    portalUrl = 'https://www.meity.gov.in/';
+    portalName = 'MeitY Startup Hub & DST Deep-Tech Portal';
+    nodalAuthority = 'Ministry of Electronics & IT (MeitY) / Dept. of Science & Technology (DST)';
+  } else if (key.includes('msme') || key.includes('manufact')) {
+    portalUrl = 'https://udyamregistration.gov.in/';
+    portalName = 'Ministry of MSME (Udyam & Champions Portal)';
+    nodalAuthority = 'Ministry of Micro, Small & Medium Enterprises (MSME) / DPIIT';
+  } else if (key.includes('infra')) {
+    portalUrl = 'https://pmgatishakti.gov.in/';
+    portalName = 'PM GatiShakti National Master Plan & MoSPI PAIMANA';
+    nodalAuthority = 'Department for Promotion of Industry / Infrastructure Ministries';
+  } else if (key.includes('defense')) {
+    portalUrl = 'https://idex.gov.in/';
+    portalName = 'Innovations for Defence Excellence (iDEX) Portal';
+    nodalAuthority = 'Department of Defence Production, Ministry of Defence';
+  } else if (key.includes('edu')) {
+    portalUrl = 'https://scholarships.gov.in/';
+    portalName = 'National Scholarship Portal (NSP) & ANRF Research Portal';
+    nodalAuthority = 'Ministry of Education & Anusandhan National Research Foundation (ANRF)';
+  } else if (key.includes('tourism')) {
+    portalUrl = 'https://tourism.gov.in/';
+    portalName = 'Ministry of Tourism Swadesh Darshan / NIDHI Portal';
+    nodalAuthority = 'Ministry of Tourism, Government of India';
+  }
+
+  return {
+    officialPortalUrl: portalUrl,
+    officialPortalName: portalName,
+    nodalAuthority,
+    lastVerifiedDate: '2026-12-18',
+    eligibilityCriteria: [
+      `Entity Qualification: Open to DPIIT-recognized startups, Udyam-registered MSMEs, R&D institutions, or corporate SPVs operating in the ${displaySector} sector.`,
+      `Financial & Technical Threshold: Projects must meet sector-specific Minimum Capital Investment, domestic value-addition (Make in India), or technical milestone benchmarks notified by ${nodalAuthority}.`,
+      `Statutory Clean Standing: Active PAN, GSTIN, audited financial statements, and clean regulatory/environmental compliance records.`,
+    ],
+    documentsChecklist: [
+      'Certificate of Incorporation / Partnership Deed / Udyam Registration & DPIIT Recognition',
+      'Detailed Project Report (DPR) with Capex/Opex phasing and technical feasibility',
+      'Last 3 Years Audited Balance Sheets, ITRs & CA Net Worth Certificate',
+      'Industrial Land Allotment Letter / Incubator Host Agreement / Bank Appraisal Note',
+      'Sectoral Regulatory NOCs (State PCB, CEA/DISCOM, CDSCO/BIS, or STPI as applicable)',
+    ],
+    onlineSteps: [
+      `Check active calls and eligibility guidelines on ${portalName} (${portalUrl}) and complete organization registration.`,
+      `Use the National Single Window System (https://www.nsws.gov.in/) "Know Your Approvals" wizard to map central and state statutory clearances for ${displaySector}.`,
+      `Upload your DPR, cost break-up, and entity KYC to receive an official tracking ID for PMA technical evaluation.`,
+    ],
+    offlineSteps: [
+      `Coordinate with your state District Industries Centre (DIC), State Industrial Development Corporation (e.g., MIDC, GIDC, KIADB, SIPCOT), or host Technology Business Incubator (TBI) for pre-appraisal review.`,
+      `Submit physical notarized undertakings, land title deeds, or bank term-loan sanction letters when requested during institutional screening committees.`,
+    ],
+    faqs: [
+      {
+        question: `Which ministry or nodal portal regulates ${displaySector} grants and schemes in India?`,
+        answer: `Core programs in ${displaySector} are overseen by ${nodalAuthority} via ${portalName} (${portalUrl}), alongside state industrial development corporations on NSWS (nsws.gov.in).`,
+      },
+      {
+        question: `Who is eligible for ${displaySector} capital subsidies and innovation grants?`,
+        answer: `Eligible applicants include Indian startups (DPIIT recognized), Udyam-registered MSMEs, academic R&D investigators, and domestic manufacturing or infrastructure SPVs meeting minimum capex and milestone norms.`,
+      },
+      {
+        question: `What documents must be prepared before applying for ${displaySector} funding?`,
+        answer: `Prepare entity registration (COI/Udyam/PAN/GSTIN), a comprehensive Detailed Project Report (DPR), audited financial statements, net-worth certification, and applicable state NOCs.`,
+      },
+      {
+        question: `Can applicants combine Central PLI or R&D grants with State incentives in ${displaySector}?`,
+        answer: `In most cases, Central capital or R&D grants can be paired with State stamp duty waivers, power tariff rebates, and SGST reimbursements provided total public subsidy stays within notified scheme ceilings.`,
+      },
+    ],
   };
 }

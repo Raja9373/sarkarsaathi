@@ -9,7 +9,11 @@ import { subsidyRepository } from '../infrastructure/repositories/SubsidyReposit
 import { questionRepository } from '../infrastructure/repositories/QuestionRepository';
 import { editorialGuides } from '../data/editorialGuidesData';
 import { getAllOfficialSources, getOfficialSourceSlug, stateOfficialSources } from '../utils/officialSources';
-import { isIndexableOpportunity } from '../utils/seoQualityGate';
+import {
+  isIndexableOpportunity,
+  isIndexableInvestment,
+  isIndexableOfficialSource
+} from '../utils/seoQualityGate';
 
 export const BASE_SITE_URL = 'https://sarkarsaathi.org';
 
@@ -213,6 +217,8 @@ export const generateDynamicSitemap = (): DynamicSitemapResult => {
 
     if (routePath === '/opportunities') {
       items = items.filter((i: any) => isIndexableOpportunity(i));
+    } else if (routePath === '/investments') {
+      items = items.filter((i: any) => isIndexableInvestment(i));
     }
 
     items.forEach((i: any) => {
@@ -237,8 +243,8 @@ export const generateDynamicSitemap = (): DynamicSitemapResult => {
     });
   });
 
-  // 5. Official Sources (All verified Central, State, and UT government portals)
-  const officialSources = getAllOfficialSources();
+  // 5. Official Sources (Indexable Central government portals; state portal duplicates excluded in favor of /opportunities/state/:state)
+  const officialSources = getAllOfficialSources().filter((s) => isIndexableOfficialSource(s));
   officialSources.forEach((s) => {
     const slug = getOfficialSourceSlug(s);
     if (slug) {

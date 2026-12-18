@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDynamicSitemap, isExcludedSearchOrFilterUrl, escapeXml } from '../src/services/sitemapService';
-import { generateSitemapXml, generateSitemap } from '../src/utils/sitemapGenerator';
+import {
+  generateSitemapXml,
+  generateSitemap,
+  buildCategorizedSitemaps,
+  SITEMAP_CHILD_FILES,
+} from '../src/utils/sitemapGenerator';
 
 describe('Dynamic Sitemap Generator Service & Utility', () => {
   it('1. Generates a valid XML sitemap string with XML 0.9 urlset schema header and footer', () => {
@@ -48,5 +53,31 @@ describe('Dynamic Sitemap Generator Service & Utility', () => {
     assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
     assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
     assert.ok(xml.endsWith('</urlset>'));
+  });
+
+  it('7. buildCategorizedSitemaps emits valid sitemap-index.xml, matches child totals, keeps flagship SDLs, and excludes duplicate/state-portal stubs', () => {
+    const bundle = buildCategorizedSitemaps();
+    assert.ok(bundle.sitemapIndexXml.includes('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
+    assert.ok(bundle.sitemapIndexXml.endsWith('</sitemapindex>'));
+
+    for (const childFile of SITEMAP_CHILD_FILES) {
+      assert.ok(bundle.sitemapIndexXml.includes(`https://sarkarsaathi.org/${childFile}`), `Expected ${childFile} in sitemapIndexXml`);
+      assert.ok(bundle.childSitemaps[childFile]?.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
+    }
+
+    const sumCounts =
+      bundle.counts.coreGuides +
+      bundle.counts.schemesSubsidies +
+      bundle.counts.statesOpportunities +
+      bundle.counts.questions;
+    assert.equal(sumCounts, bundle.totalUrls, 'Sum of child sitemap counts must equal totalUrls');
+
+    // Flagship SDLs preserved
+    assert.ok(bundle.consolidatedXml.includes('/investments/tamil-nadu-state-development-loan'));
+    assert.ok(bundle.consolidatedXml.includes('/investments/karnataka-state-development-loan'));
+
+    // Duplicate & state-portal stubs pruned from sitemaps
+    assert.equal(bundle.consolidatedXml.includes('/investments/54ec-capital-gains-bonds'), false);
+    assert.equal(bundle.consolidatedXml.includes('/official-sources/west-bengal-portal'), false);
   });
 });

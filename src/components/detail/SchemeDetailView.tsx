@@ -355,6 +355,12 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
               </div>
             ))}
           </div>
+          <div className="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl text-xs text-slate-700 space-y-1">
+            <div className="font-bold text-indigo-900">Offline / Assisted Bank &amp; DIC Channel</div>
+            <p className="leading-relaxed">
+              Applicants needing physical appraisal or collateral-free credit linking can also submit physical DPR copies and Udyam/PAN KYC through their nearest District Industries Centre (DIC), State Industrial Development Corporation desk, or designated public-sector bank MSME branch.
+            </p>
+          </div>
         </section>
 
         {/* SECTION 7: Required Documentation */}

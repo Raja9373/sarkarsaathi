@@ -73,6 +73,36 @@ check(
   `${bulkDoorwaysInSitemap.length} doorway templates present (expected 0)`
 );
 
+// 1B. Sitemap Index & Categorized Child Sitemaps verification
+const SITEMAP_INDEX_PATH = path.join(ROOT, 'public', 'sitemap-index.xml');
+const sitemapIndexExists = fs.existsSync(SITEMAP_INDEX_PATH);
+const sitemapIndexXml = sitemapIndexExists ? fs.readFileSync(SITEMAP_INDEX_PATH, 'utf8') : '';
+const childSitemapLocs = (sitemapIndexXml.match(/<loc>(.*?)<\/loc>/g) || []).map((m) =>
+  m.replace(/<\/?loc>/g, '')
+);
+const childUrlCounts: number[] = [];
+const childMissing: string[] = [];
+for (const childUrl of childSitemapLocs) {
+  const fname = path.basename(new URL(childUrl).pathname);
+  const fpath = path.join(ROOT, 'public', fname);
+  if (!fs.existsSync(fpath)) {
+    childMissing.push(fname);
+  } else {
+    const childXml = fs.readFileSync(fpath, 'utf8');
+    childUrlCounts.push((childXml.match(/<loc>/g) || []).length);
+  }
+}
+const childTotalSum = childUrlCounts.reduce((a, b) => a + b, 0);
+check(
+  'Modular Sitemap Index & Child Sitemaps Parity',
+  sitemapIndexExists &&
+    sitemapIndexXml.includes('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">') &&
+    childMissing.length === 0 &&
+    childSitemapLocs.length === 4 &&
+    childTotalSum === sitemapUrls.length,
+  `sitemap-index.xml -> ${childSitemapLocs.length} child sitemaps totaling ${childTotalSum} URLs (consolidated sitemap.xml: ${sitemapUrls.length})`
+);
+
 // 2. Robots.txt verification
 const robotsTxt = fs.readFileSync(ROBOTS_PATH, 'utf8');
 check(
@@ -82,8 +112,9 @@ check(
     robotsTxt.includes('Disallow: /404') &&
     robotsTxt.includes('Disallow: /saved') &&
     robotsTxt.includes('Disallow: /recently-viewed') &&
+    robotsTxt.includes('Sitemap: https://sarkarsaathi.org/sitemap-index.xml') &&
     robotsTxt.includes('Sitemap: https://sarkarsaathi.org/sitemap.xml'),
-  'Blocks utility/private routes and points cleanly to sitemap.xml'
+  'Blocks utility/private routes and points cleanly to sitemap-index.xml and sitemap.xml'
 );
 
 // 3. Built dist/ verification (100% sitemap parity + schema + canonical + zero duplicate FAQPage)
@@ -167,9 +198,10 @@ if (!fs.existsSync(DIST_DIR)) {
     'opportunities/union-territory-investment-project-18',
     'opportunities/state-energy-infrastructure-project-85',
     'investments/54ec-capital-gain-bonds',
-    'investments/rites-corporate-debt',
-    'investments/andhra-pradesh-state-development-loan',
-    'official-sources/west-bengal-portal',
+    'investments/public-provident-fund',
+    'investments/tamil-nadu-state-development-loan',
+    'official-sources/national-single-window-system-nsws',
+    'opportunities/state/west-bengal',
     'subsidies/pm-kisan-samman-nidhi',
   ];
   const publicNoindexLeaks = samplePublicPagesToCheck.filter((rel) => {
@@ -542,18 +574,25 @@ if (!fs.existsSync(DIST_DIR)) {
       : `Weak internal links: ${weakCrossLinks.join('; ')}`
   );
 
-  // Verify all Investments & Official Sources are indexed in sitemap.xml with index, follow and self-referencing canonicals
-  const restoredPublicPaths = [
-    'investments/rites-corporate-debt',
-    'investments/andhra-pradesh-state-development-loan',
-    'investments/consumption-fmcg-thematic-fund',
+  // Verify priority sovereign Investments & Central Official Sources are indexed, while duplicate/corporate/state link-out stubs are pruned & noindexed
+  const highValueCanonicalPaths = [
+    'investments/54ec-capital-gain-bonds',
+    'investments/post-office-recurring-deposit',
+    'investments/tamil-nadu-state-development-loan',
+    'investments/karnataka-state-development-loan',
+    'official-sources/mca21-v3-portal',
+    'official-sources/national-single-window-system-nsws',
+  ];
+  const prunedNoindexPaths = [
     'investments/54ec-capital-gains-bonds',
+    'investments/rites-corporate-debt',
+    'investments/consumption-fmcg-thematic-fund',
     'official-sources/west-bengal-portal',
   ];
   const indexabilityFailures: string[] = [];
-  for (const pubPath of restoredPublicPaths) {
+  for (const pubPath of highValueCanonicalPaths) {
     if (!sitemapUrls.includes(`https://sarkarsaathi.org/${pubPath}`)) {
-      indexabilityFailures.push(`${pubPath} missing from sitemap.xml`);
+      indexabilityFailures.push(`${pubPath} missing from sitemap`);
     }
     const pubHtmlPath = path.join(DIST_DIR, pubPath, 'index.html');
     if (!fs.existsSync(pubHtmlPath)) {
@@ -561,7 +600,7 @@ if (!fs.existsSync(DIST_DIR)) {
     } else {
       const pubHtml = fs.readFileSync(pubHtmlPath, 'utf8');
       if (pubHtml.includes('content="noindex')) {
-        indexabilityFailures.push(`${pubPath} still has noindex`);
+        indexabilityFailures.push(`${pubPath} unexpectedly has noindex`);
       }
       if (!pubHtml.includes('content="index, follow')) {
         indexabilityFailures.push(`${pubPath} missing index, follow`);
@@ -571,12 +610,58 @@ if (!fs.existsSync(DIST_DIR)) {
       }
     }
   }
+  for (const prunedPath of prunedNoindexPaths) {
+    if (sitemapUrls.includes(`https://sarkarsaathi.org/${prunedPath}`)) {
+      indexabilityFailures.push(`${prunedPath} leaked back into sitemap`);
+    }
+    const prunedHtmlPath = path.join(DIST_DIR, prunedPath, 'index.html');
+    if (fs.existsSync(prunedHtmlPath)) {
+      const prunedHtml = fs.readFileSync(prunedHtmlPath, 'utf8');
+      if (!prunedHtml.includes('content="noindex, follow')) {
+        indexabilityFailures.push(`${prunedPath} missing noindex, follow`);
+      }
+    }
+  }
   check(
-    'Full Public Canonical Indexability (Investments, Official Sources & Editorial Handbooks)',
+    'Pruned Sitemap Hygiene (Sovereign Canonicals Indexed; Duplicate/Low-Value Stubs Noindexed)',
     indexabilityFailures.length === 0 && guideUrls.length >= 18,
     indexabilityFailures.length === 0 && guideUrls.length >= 18
-      ? `All ${restoredPublicPaths.length} sampled previously-noindexed investment/portal pages now render index, follow + canonical + sitemap entry & ${guideUrls.length} editorial handbooks published`
+      ? `All ${highValueCanonicalPaths.length} flagship canonical paths indexed; all ${prunedNoindexPaths.length} pruned duplicate/stub paths excluded & noindexed; ${guideUrls.length} handbooks published`
       : `Issues: ${indexabilityFailures.join('; ')} | guides=${guideUrls.length}`
+  );
+
+  // Verify Subsidies + State/Sector Hubs have full anti-thin enrichment (Verified badge, .gov.in portal, Online+Offline steps, FAQPage, BreadcrumbList, 404/410 static pages)
+  const subsidyAndHubSamples = [
+    'subsidies/pm-kisan-samman-nidhi',
+    'subsidies/pm-surya-ghar-muft-bijli-yojana',
+    'opportunities/state/maharashtra',
+    'opportunities/state/karnataka',
+    'opportunities/sector/renewable-energy',
+  ];
+  const hubEnrichmentFailures: string[] = [];
+  for (const rel of subsidyAndHubSamples) {
+    const f = path.join(DIST_DIR, rel, 'index.html');
+    if (!fs.existsSync(f)) {
+      hubEnrichmentFailures.push(`${rel} (missing static HTML)`);
+      continue;
+    }
+    const html = fs.readFileSync(f, 'utf8');
+    const faqCount = (html.match(/"FAQPage"/g) || []).length;
+    const hasBreadcrumb = html.includes('"@type":"BreadcrumbList"');
+    const hasVerified = html.includes('Verified:');
+    const hasOffline = /offline/i.test(html);
+    if (faqCount !== 1 || !hasBreadcrumb || !hasVerified || !hasOffline) {
+      hubEnrichmentFailures.push(`${rel} (faqSchemas=${faqCount}, breadcrumb=${hasBreadcrumb}, verified=${hasVerified}, offline=${hasOffline})`);
+    }
+  }
+  const has404 = fs.existsSync(path.join(DIST_DIR, '404.html')) && /noindex,\s*follow/i.test(fs.readFileSync(path.join(DIST_DIR, '404.html'), 'utf8'));
+  const has410 = fs.existsSync(path.join(DIST_DIR, '410', 'index.html')) && /noindex,\s*follow/i.test(fs.readFileSync(path.join(DIST_DIR, '410', 'index.html'), 'utf8'));
+  check(
+    'Subsidies, State/Sector Hubs Enrichment & Static 404/410 Soft-404 Prevention',
+    hubEnrichmentFailures.length === 0 && has404 && has410,
+    hubEnrichmentFailures.length === 0 && has404 && has410
+      ? `All ${subsidyAndHubSamples.length} subsidy/state/sector hubs enriched (FAQPage + BreadcrumbList + Verified badge + Offline/Online steps); dist/404.html & dist/410/index.html emit noindex, follow`
+      : `Hub gaps: ${hubEnrichmentFailures.join('; ')} | 404=${has404}, 410=${has410}`
   );
 
   // Verify programmatic GSC opportunity & investment detail pages have full editorial enrichment + FAQPage + Article JSON-LD

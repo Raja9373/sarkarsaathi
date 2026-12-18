@@ -1,10 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { Search, ExternalLink, ShieldCheck, ArrowRight, Filter, X, RotateCcw, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Info, FileText, Building2, UserCheck, Layers, AlertTriangle } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Search, ExternalLink, ShieldCheck, ArrowRight, Filter, X, RotateCcw, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Info, FileText, Building2, UserCheck, Layers, AlertTriangle, HelpCircle, Calendar } from 'lucide-react';
 import { subsidyRepository } from '../infrastructure/repositories/SubsidyRepository';
 import { Subsidy } from '../types';
 import { CatalogQueryOptions, PaginatedResult } from '../ingestion/types';
 import { ContextualFAQSection } from './ContextualFAQSection';
 import { SocialShareBar, WhatsAppShareBanner } from './SocialShareBar';
+import { getSubsidyEnrichment } from '../utils/detailEnrichment';
+import { PRODUCTION_DOMAIN } from '../utils/seo';
 
 interface SubsidyHubProps {
   onNavigate: (route: string, slug?: string) => void;
@@ -403,11 +405,72 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
 
   const isQuarantined = item.publicationState === 'QUARANTINED' || item.verificationStatus === 'UNVERIFIED';
   const getFieldValue = (val?: string) => val && val.trim() ? val : "Not specified in the verified source.";
+  const enrichment = useMemo(() => getSubsidyEnrichment(item), [item]);
 
-  const handleInternalLink = (e: React.MouseEvent, route: string) => {
+  const relatedSubsidies = useMemo(() => {
+    const allPublished = subsidyRepository
+      .getPublished()
+      .filter((s) => s.id !== item.id && s.slug !== item.slug);
+    const sameStateAndCat = allPublished.filter(
+      (s) => (s.state || 'All India') === (item.state || 'All India') && s.category === item.category
+    );
+    const sameCategory = allPublished.filter(
+      (s) => s.category === item.category && !sameStateAndCat.includes(s)
+    );
+    const sameState = allPublished.filter(
+      (s) => (s.state || 'All India') === (item.state || 'All India') && !sameStateAndCat.includes(s) && !sameCategory.includes(s)
+    );
+    const fallback = allPublished.filter(
+      (s) => !sameStateAndCat.includes(s) && !sameCategory.includes(s) && !sameState.includes(s)
+    );
+    return [...sameStateAndCat, ...sameCategory, ...sameState, ...fallback].slice(0, 6);
+  }, [item]);
+
+  useEffect(() => {
+    if (!item || isQuarantined) return;
+
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/subsidies/${item.slug || item.id}`;
+    const faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: enrichment.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.answer,
+        },
+      })),
+    };
+    const breadcrumbLd = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${PRODUCTION_DOMAIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Subsidies & Benefits', item: `${PRODUCTION_DOMAIN}/subsidies` },
+        { '@type': 'ListItem', position: 3, name: item.title, item: canonicalUrl },
+      ],
+    };
+
+    const scriptId = 'subsidy-faq-breadcrumb-jsonld';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify([faqLd, breadcrumbLd]);
+
+    return () => {
+      document.getElementById(scriptId)?.remove();
+    };
+  }, [item, isQuarantined, enrichment]);
+
+  const handleInternalLink = (e: React.MouseEvent, route: string, slug?: string) => {
     if (onNavigate) {
       e.preventDefault();
-      onNavigate(route);
+      onNavigate(route, slug);
     }
   };
 
@@ -428,7 +491,7 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
           className="inline-flex items-center space-x-2 text-xs font-semibold text-slate-700 hover:text-emerald-700 transition cursor-pointer bg-white min-h-[44px] sm:min-h-[40px] px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs"
         >
           <ChevronLeft className="w-4 h-4 text-slate-500" />
-          <span>Back to Subsidies & Benefits</span>
+          <span>Back to Subsidies &amp; Benefits</span>
         </button>
 
         <SocialShareBar
@@ -445,7 +508,7 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 text-amber-900 space-y-2">
           <div className="flex items-center gap-2 font-bold text-sm text-amber-900">
             <AlertTriangle className="w-4 h-4 text-amber-600" />
-            <span>Editorial Review & Data Authenticity Notice</span>
+            <span>Editorial Review &amp; Data Authenticity Notice</span>
           </div>
           <p className="text-xs leading-relaxed text-amber-800">
             This entry is a provisional record currently in <strong>quarantine for editorial review</strong>. Scheme parameters, benefit ceilings, and official guidelines are pending confirmation against statutory gazette notifications or ministry portals. Do not rely on these figures for financial planning.
@@ -459,12 +522,16 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
           <span className="px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800">
             {item.category}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {item.state && (
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
                 {item.state}
               </span>
             )}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 font-mono">
+              <Calendar className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Verified: {enrichment.lastVerifiedDate}</span>
+            </span>
             {isQuarantined ? (
               <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
@@ -495,8 +562,29 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
           </div>
           <div>
             <span className="text-slate-400 font-bold uppercase text-[10px] block mb-1">Benefit Type</span>
-            <span className="font-bold text-slate-800">{getFieldValue(item.benefitType)}</span>
+            <span className="font-bold text-slate-800">{getFieldValue(item.benefitType || item.maximumBenefit)}</span>
           </div>
+        </div>
+
+        {/* Official Portal Callout Box */}
+        <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+              Official Government Portal (.gov.in / .nic.in)
+            </div>
+            <div className="text-xs font-semibold text-slate-800 break-all">
+              {enrichment.officialSourceLabel} — {enrichment.officialPortalUrl}
+            </div>
+          </div>
+          <a
+            href={enrichment.officialPortalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shrink-0"
+          >
+            <span>Open Official Portal</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          </a>
         </div>
 
         {/* Detailed Sections */}
@@ -516,55 +604,92 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
               <Building2 className="w-4 h-4 text-emerald-600" />
               <span>What benefit is available?</span>
             </h2>
-            <p className="text-slate-600 text-sm leading-relaxed">{getFieldValue(item.benefits || item.subsidyAmount)}</p>
+            <p className="text-slate-600 text-sm leading-relaxed">{getFieldValue(item.benefits || item.subsidyAmount || item.maximumBenefit)}</p>
           </div>
 
-          {/* Eligibility */}
+          {/* Eligibility & Income/Age Thresholds */}
           <div className="space-y-2">
             <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
               <UserCheck className="w-4 h-4 text-emerald-600" />
-              <span>Who can benefit (Eligibility)?</span>
+              <span>Eligibility Criteria &amp; Income / Demographic Thresholds</span>
             </h2>
-            <p className="text-slate-600 text-sm leading-relaxed">{getFieldValue(item.eligibility)}</p>
+            <ul className="space-y-2 text-slate-600 text-sm leading-relaxed">
+              {enrichment.eligibilityCriteria.map((line, idx) => (
+                <li key={idx} className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {/* Documents required */}
           <div className="space-y-2">
             <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
               <Layers className="w-4 h-4 text-emerald-600" />
-              <span>Documents Required</span>
+              <span>Exact Required Documents Checklist</span>
             </h2>
-            {item.documentsRequired && item.documentsRequired.length > 0 ? (
-              <ul className="list-disc pl-5 space-y-1 text-slate-600 text-sm">
-                {item.documentsRequired.map((doc, idx) => (
-                  <li key={idx}>{doc}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-slate-600 text-sm">Not specified in the verified source.</p>
-            )}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700 text-xs sm:text-sm">
+              {enrichment.documentsChecklist.map((doc, idx) => (
+                <li key={idx} className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{doc}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* How to apply */}
-          <div className="space-y-2">
+          {/* How to apply (Online + Offline) */}
+          <div className="space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>How to Apply</span>
+              <span>Step-by-Step Application Process (Online &amp; Offline)</span>
             </h2>
-            <p className="text-slate-600 text-sm leading-relaxed">{getFieldValue(item.applicationProcess)}</p>
-            {item.applicationUrl && (
-              <div className="pt-2">
-                <a
-                  href={item.applicationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto justify-center min-h-[48px] sm:min-h-[44px] inline-flex items-center space-x-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold transition shadow-sm"
-                >
-                  <span>Access Official Application Portal</span>
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                </a>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-2">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Online Portal Application</h3>
+                <ol className="list-decimal pl-4 space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  {enrichment.onlineSteps.map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ol>
               </div>
-            )}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-2">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">Offline CSC / Department Filing</h3>
+                <ol className="list-decimal pl-4 space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  {enrichment.offlineSteps.map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+            <div>
+              <a
+                href={enrichment.officialPortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto justify-center min-h-[48px] sm:min-h-[44px] inline-flex items-center space-x-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold transition shadow-sm"
+              >
+                <span>Access Official Application Portal</span>
+                <ExternalLink className="w-4 h-4 shrink-0" />
+              </a>
+            </div>
+          </div>
+
+          {/* 4 Visible Dynamic FAQs */}
+          <div className="space-y-3 pt-4 border-t border-slate-100">
+            <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+              <HelpCircle className="w-4 h-4 text-emerald-600" />
+              <span>Frequently Asked Questions — {item.title}</span>
+            </h2>
+            <div className="space-y-3">
+              {enrichment.faqs.map((faq, idx) => (
+                <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900">Q{idx + 1}. {faq.question}</h3>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -584,7 +709,7 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
               <span className="font-bold text-slate-700">Official Source:</span> {getFieldValue(item.officialSource || item.sourceAuthority)}
             </div>
             <div>
-              <span className="font-bold text-slate-700">Last Verified:</span> {getFieldValue(item.lastVerified || item.lastVerifiedDate)} ·{' '}
+              <span className="font-bold text-slate-700">Last Verified:</span> {enrichment.lastVerifiedDate} ·{' '}
               <a href="/about" onClick={(e) => handleInternalLink(e, '/about')} className="text-emerald-700 font-semibold hover:underline">
                 Editorial Verification Policy
               </a>
@@ -595,6 +720,45 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
           </div>
         </div>
       </div>
+
+      {/* 4-6 Related Subsidies in Same State / Category */}
+      {relatedSubsidies.length > 0 && (
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              Related Verified {item.category || 'Government'} Schemes ({relatedSubsidies.length})
+            </h2>
+            <a
+              href="/subsidies"
+              onClick={(e) => { e.preventDefault(); onBack(); }}
+              className="text-xs font-bold text-emerald-700 hover:underline inline-flex items-center gap-1"
+            >
+              <span>Browse All Subsidies</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {relatedSubsidies.map((rel) => (
+              <a
+                key={rel.id}
+                href={`/subsidies/${rel.slug}`}
+                onClick={(e) => handleInternalLink(e, '/subsidies', rel.slug)}
+                className="p-4 border border-slate-200/80 rounded-xl hover:border-emerald-300 hover:bg-emerald-50/30 transition flex flex-col justify-between space-y-2"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
+                    {rel.state || 'All India'}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 mt-1.5 line-clamp-2">{rel.title}</h3>
+                </div>
+                <span className="text-xs text-slate-500 pt-2 border-t border-slate-100 truncate">
+                  {rel.maximumBenefit || rel.subsidyAmount || rel.category}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Internal Linking Cross-Navigation Mesh */}
       <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

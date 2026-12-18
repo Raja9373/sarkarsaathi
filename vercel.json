@@ -329,7 +329,15 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|og/|.*\\..*).*)",
+      "source": "/subsidies/gov-subsidy-benefit-scheme-:slug*",
+      "destination": "/api/status?code=410"
+    },
+    {
+      "source": "/(search|saved|recently-viewed|404|410)",
+      "destination": "/"
+    },
+    {
+      "source": "/(search|admin|opportunities|investments)/:path*",
       "destination": "/"
     }
   ]

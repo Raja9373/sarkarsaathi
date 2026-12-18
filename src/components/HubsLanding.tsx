@@ -1,16 +1,16 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { GenericHubView } from './Hubs';
 import { opportunityRepository } from '../infrastructure/repositories/InvestmentRepository';
 import { subsidyRepository } from '../infrastructure/repositories/SubsidyRepository';
 import { isIndexableOpportunity } from '../utils/seoQualityGate';
-import { useSEO } from '../utils/seo';
+import { useSEO, PRODUCTION_DOMAIN } from '../utils/seo';
 import { stateOfficialSources } from '../utils/officialSources';
-import { ShieldCheck, ExternalLink, Globe, CheckCircle2, Info, ArrowRight, Award } from 'lucide-react';
+import { getStateHubEnrichment, getSectorHubEnrichment } from '../utils/detailEnrichment';
+import { ShieldCheck, ExternalLink, Globe, CheckCircle2, Info, ArrowRight, Award, HelpCircle, Calendar, FileText } from 'lucide-react';
 
 export function StateLandingView({ state, onNavigate }: { state: string, onNavigate: (route: string, slug?: string) => void }) {
   const formattedState = state.split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
 
-  // Lookup state official source entry
   const normalizedSlug = state.toLowerCase().replace(/[^a-z0-9]+/g, '');
   const stateSource = stateOfficialSources.find(s => {
     if (!s.state) return false;
@@ -19,6 +19,7 @@ export function StateLandingView({ state, onNavigate }: { state: string, onNavig
   });
 
   const canonicalState = stateSource?.state || formattedState;
+  const enrichment = useMemo(() => getStateHubEnrichment(canonicalState, stateSource), [canonicalState, stateSource]);
 
   const curatedOpportunities = useMemo(
     () => opportunityRepository.getAll().filter(isIndexableOpportunity),
@@ -42,16 +43,56 @@ export function StateLandingView({ state, onNavigate }: { state: string, onNavig
     canonicalPath: `/opportunities/state/${state}`
   });
 
+  useEffect(() => {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/opportunities/state/${state}`;
+    const faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: enrichment.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      })),
+    };
+    const breadcrumbLd = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${PRODUCTION_DOMAIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Opportunities', item: `${PRODUCTION_DOMAIN}/opportunities` },
+        { '@type': 'ListItem', position: 3, name: canonicalState, item: canonicalUrl },
+      ],
+    };
+
+    const scriptId = 'state-hub-jsonld';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify([faqLd, breadcrumbLd]);
+
+    return () => {
+      document.getElementById(scriptId)?.remove();
+    };
+  }, [state, canonicalState, enrichment]);
+
   const stateHeaderCard = (
     <div className="space-y-6">
       <div className="bg-gradient-to-br from-slate-900 via-[#0a2347] to-[#0f3460] text-white rounded-2xl p-6 sm:p-8 shadow-md border border-blue-900/60 relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-
         <div className="relative z-10 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center space-x-2 bg-blue-800/50 border border-blue-400/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-200 backdrop-blur-xs">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Verified Official State Governance Directory</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center space-x-2 bg-blue-800/50 border border-blue-400/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-200 backdrop-blur-xs">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Verified Official State Governance Directory</span>
+              </div>
+              <span className="inline-flex items-center gap-1.5 bg-blue-950/80 border border-blue-700/60 px-3 py-1.5 rounded-full text-xs font-mono text-blue-100">
+                <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Verified: {enrichment.lastVerifiedDate}</span>
+              </span>
             </div>
 
             {stateSource && (
@@ -148,6 +189,81 @@ export function StateLandingView({ state, onNavigate }: { state: string, onNavig
           </div>
         </section>
       )}
+
+      {/* Eligibility, Documents & Online/Offline Application Playbook */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-indigo-600" />
+            <span>{canonicalState} Eligibility Rules, Document Checklist &amp; Application Steps</span>
+          </h2>
+          <a
+            href={enrichment.officialPortalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-bold text-emerald-700 hover:underline inline-flex items-center gap-1"
+          >
+            <span>{enrichment.officialPortalName}</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Key Eligibility &amp; Income/Domicile Criteria</h3>
+            <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+              {enrichment.eligibilityCriteria.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Mandatory Documents Checklist</h3>
+            <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+              {enrichment.documentsChecklist.map((doc, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                  <span>{doc}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 bg-emerald-50/40 rounded-xl border border-emerald-200/70 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800">Online Portal Application</h3>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-700 leading-relaxed">
+              {enrichment.onlineSteps.map((step, idx) => <li key={idx}>{step}</li>)}
+            </ol>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/70 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Offline CSC &amp; DIC Filing</h3>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-700 leading-relaxed">
+              {enrichment.offlineSteps.map((step, idx) => <li key={idx}>{step}</li>)}
+            </ol>
+          </div>
+        </div>
+
+        {/* 4 Visible FAQs */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-indigo-600" />
+            <span>Frequently Asked Questions — {canonicalState} Schemes</span>
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {enrichment.faqs.map((faq, idx) => (
+              <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/70 space-y-1">
+                <h4 className="text-xs font-bold text-slate-900">Q{idx + 1}. {faq.question}</h4>
+                <p className="text-xs text-slate-600 leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 
@@ -173,10 +289,21 @@ export function SectorLandingView({ sector, onNavigate }: { sector: string, onNa
     formattedSector = 'Quantum Technologies & Deep Tech';
   }
 
+  const enrichment = useMemo(() => getSectorHubEnrichment(sector, formattedSector), [sector, formattedSector]);
+
   const curatedOpportunities = useMemo(
     () => opportunityRepository.getAll().filter(isIndexableOpportunity),
     []
   );
+
+  const sectorSubsidies = useMemo(() => {
+    const published = subsidyRepository.getPublished();
+    const token = sector.toLowerCase().split('-')[0];
+    const matched = published.filter((s) =>
+      `${s.title} ${s.category} ${s.description || ''}`.toLowerCase().includes(token)
+    );
+    return (matched.length >= 4 ? matched : published).slice(0, 6);
+  }, [sector]);
 
   useSEO({
     title: `${formattedSector} Sector Government Grants, Fellowships & Opportunities | SarkarSaathi`,
@@ -184,50 +311,175 @@ export function SectorLandingView({ sector, onNavigate }: { sector: string, onNa
     canonicalPath: `/opportunities/sector/${sector}`
   });
 
+  useEffect(() => {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/opportunities/sector/${sector}`;
+    const faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: enrichment.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      })),
+    };
+    const breadcrumbLd = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${PRODUCTION_DOMAIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Opportunities', item: `${PRODUCTION_DOMAIN}/opportunities` },
+        { '@type': 'ListItem', position: 3, name: formattedSector, item: canonicalUrl },
+      ],
+    };
+
+    const scriptId = 'sector-hub-jsonld';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify([faqLd, breadcrumbLd]);
+
+    return () => {
+      document.getElementById(scriptId)?.remove();
+    };
+  }, [sector, formattedSector, enrichment]);
+
   const sectorHeaderCard = (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">Verified Sector Hub</span>
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
-            {formattedSector} — National Grants, Industrial Corridors &amp; Policy Incentives
-          </h2>
-        </div>
-        <a
-          href="/opportunities"
-          onClick={(e) => { e.preventDefault(); onNavigate('/opportunities'); }}
-          className="text-xs font-bold text-indigo-700 hover:underline inline-flex items-center gap-1"
-        >
-          <span>All Opportunities</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </a>
-      </div>
-      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-        Browse verified Central and State initiatives, DPR guidelines, and single-window nodal portals across the {formattedSector} sector in India.
-      </p>
-      <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
-        {[
-          { label: 'Renewable Energy', slug: 'renewable-energy' },
-          { label: 'Manufacturing', slug: 'manufacturing' },
-          { label: 'Infrastructure', slug: 'infrastructure' },
-          { label: 'Healthcare & Pharma', slug: 'healthcare' },
-          { label: 'Technology & AI', slug: 'technology' },
-          { label: 'Agriculture & Food', slug: 'agriculture' },
-          { label: 'MSME & Startups', slug: 'msme' },
-        ].map((secLink) => (
+    <div className="space-y-6">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">Verified Sector Hub</span>
+              <span className="inline-flex items-center gap-1 text-xs font-mono text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                <Calendar className="w-3 h-3 text-emerald-700" />
+                <span>Verified: {enrichment.lastVerifiedDate}</span>
+              </span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+              {formattedSector} — National Grants, Industrial Corridors &amp; Policy Incentives
+            </h2>
+          </div>
           <a
-            key={secLink.slug}
-            href={`/opportunities/sector/${secLink.slug}`}
-            onClick={(e) => { e.preventDefault(); onNavigate(`/opportunities/sector/${secLink.slug}`); }}
-            className={`px-3 py-1.5 rounded-lg border transition ${
-              sector.toLowerCase() === secLink.slug
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
-            }`}
+            href={enrichment.officialPortalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition"
           >
-            {secLink.label}
+            <span>{enrichment.officialPortalName}</span>
+            <ExternalLink className="w-3.5 h-3.5" />
           </a>
-        ))}
+        </div>
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Browse verified Central and State initiatives overseen by <strong>{enrichment.nodalAuthority}</strong>, DPR guidelines, and single-window nodal portals across the {formattedSector} sector in India.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
+          {[
+            { label: 'Renewable Energy', slug: 'renewable-energy' },
+            { label: 'Manufacturing', slug: 'manufacturing' },
+            { label: 'Infrastructure', slug: 'infrastructure' },
+            { label: 'Healthcare & Pharma', slug: 'healthcare' },
+            { label: 'Technology & AI', slug: 'technology' },
+            { label: 'Agriculture & Food', slug: 'agriculture' },
+            { label: 'MSME & Startups', slug: 'msme' },
+          ].map((secLink) => (
+            <a
+              key={secLink.slug}
+              href={`/opportunities/sector/${secLink.slug}`}
+              onClick={(e) => { e.preventDefault(); onNavigate(`/opportunities/sector/${secLink.slug}`); }}
+              className={`px-3 py-1.5 rounded-lg border transition ${
+                sector.toLowerCase() === secLink.slug
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+              }`}
+            >
+              {secLink.label}
+            </a>
+          ))}
+        </div>
+
+        {/* Sector Related Subsidies */}
+        {sectorSubsidies.length > 0 && (
+          <div className="pt-4 border-t border-slate-100 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">
+              Related Verified {formattedSector} Subsidies ({sectorSubsidies.length})
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {sectorSubsidies.map((sub) => (
+                <a
+                  key={sub.id}
+                  href={`/subsidies/${sub.slug}`}
+                  onClick={(e) => { e.preventDefault(); onNavigate('/subsidies', sub.slug); }}
+                  className="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 transition flex flex-col justify-between space-y-1.5"
+                >
+                  <div className="text-xs font-bold text-slate-900 line-clamp-2">{sub.title}</div>
+                  <div className="text-[11px] font-semibold text-emerald-700 truncate">
+                    {sub.maximumBenefit || sub.subsidyAmount || sub.category}
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Eligibility, Docs, Online + Offline & FAQs */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Eligibility &amp; Compliance Thresholds</h3>
+            <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+              {enrichment.eligibilityCriteria.map((el, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{el}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Required DPR &amp; Statutory Documents</h3>
+            <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+              {enrichment.documentsChecklist.map((doc, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                  <span>{doc}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 bg-indigo-50/40 rounded-xl border border-indigo-200/60 space-y-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-800">Online Portal &amp; NSWS Process</h3>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-700">
+              {enrichment.onlineSteps.map((s, idx) => <li key={idx}>{s}</li>)}
+            </ol>
+          </div>
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/70 space-y-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Offline DIC / State Node Coordination</h3>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-700">
+              {enrichment.offlineSteps.map((s, idx) => <li key={idx}>{s}</li>)}
+            </ol>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-indigo-600" />
+            <span>Frequently Asked Questions — {formattedSector}</span>
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {enrichment.faqs.map((faq, idx) => (
+              <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/70 space-y-1">
+                <h4 className="text-xs font-bold text-slate-900">Q{idx + 1}. {faq.question}</h4>
+                <p className="text-xs text-slate-600 leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -13,7 +13,12 @@ import { questionRepository } from './infrastructure/repositories/QuestionReposi
 import { getGuideBySlug } from './data/editorialGuidesData';
 import { getOfficialSourceBySlug, getOfficialSourceSlug, stateOfficialSources } from './utils/officialSources';
 import { getInvestmentHighCtrOverride, getQuestionHighCtrOverride } from './utils/highCtrOverrides';
-import { isIndexableOpportunity } from './utils/seoQualityGate';
+import {
+  isIndexableOpportunity,
+  isIndexableInvestment,
+  isIndexableOfficialSource,
+  isIndexableOpportunityOrPriority
+} from './utils/seoQualityGate';
 import { 
   updateSEO, 
   injectStructuredData, 
@@ -275,7 +280,7 @@ export default function App() {
             description: seoDesc,
             canonicalPath,
             keywords: `${item.title}, sovereign bonds, 54ec capital gains tax, rbi sovereign gold bonds, tax exemption india, sarkar saathi`,
-            noIndex: false,
+            noIndex: !isIndexableInvestment(item),
             openGraph: {
               title: ctrOverride?.seoTitle || `${item.title} - Sovereign Investment & Tax Guide`,
               description: ctrOverride?.description || item.description || `Sovereign backed returns & capital gains tax exemptions. Explore interest rates, eligibility & verified details.`,
@@ -391,7 +396,7 @@ export default function App() {
             description: `Verified government opportunity: ${item.title}. Authority: ${item.authority || 'Government of India'}. Funding: ${item.fundingAmount || 'Check notice'}. Eligibility & apply guide.`,
             canonicalPath,
             keywords: `${item.title}, government grant, ${item.authority || 'govt of india'}, research fellowship, public opportunity`,
-            noIndex: false,
+            noIndex: !isIndexableOpportunityOrPriority(item),
             openGraph: {
               title: `${item.title} - Government Grant & Opportunity`,
               description: `Funding: ${item.fundingAmount || 'Official Grant'}. Authority: ${item.authority || 'Govt of India'}. Full eligibility & apply link on SarkarSaathi.`,
@@ -470,7 +475,7 @@ export default function App() {
               : `Official government subsidy scheme: ${item.title}. Benefit: ${benefit}. Authority: ${authority}. Check full eligibility and official application portal.`,
             canonicalPath,
             keywords: `${item.title}, government subsidy, ${item.category || 'subsidy'}, apply online, dbt bharat, ${authority}`,
-            noIndex: false,
+            noIndex: isQuarantined,
             openGraph: {
               title: isQuarantined
                 ? `${item.title} (Under Review)`
@@ -502,7 +507,7 @@ export default function App() {
             description: seoDesc,
             canonicalPath,
             keywords: `${item.name}, ${item.authority}, official government portal, citizen digital services`,
-            noIndex: false,
+            noIndex: !isIndexableOfficialSource(item),
             openGraph: {
               title: item.seoTitle || `${item.name} - Official Government Portal & Services`,
               description: seoDesc,

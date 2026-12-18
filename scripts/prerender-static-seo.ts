@@ -17,7 +17,7 @@ import {
   stateOfficialSources,
 } from '../src/utils/officialSources';
 import { SECTOR_ROUTES } from '../src/utils/sitemapGenerator';
-import { isIndexableOpportunity, isIndexableInvestment } from '../src/utils/seoQualityGate';
+import { isIndexableOpportunity, isIndexableInvestment, isIndexableOfficialSource, PRIORITY_GSC_OPP_SLUGS } from '../src/utils/seoQualityGate';
 import {
   getGovernmentServiceSchema,
   getInvestmentBreadcrumbSchema,
@@ -28,6 +28,9 @@ import {
   getOpportunityEnrichment,
   getInvestmentEnrichment,
   getSchemeEnrichment,
+  getSubsidyEnrichment,
+  getStateHubEnrichment,
+  getSectorHubEnrichment,
   getTenderEnrichment,
   NodalAgencyProfile,
   SpecificationRow,
@@ -1189,10 +1192,16 @@ function runPrerender(): void {
     const ministry = sub.ministry || sub.authority || 'Government of India';
     const stateName = sub.state || 'All India';
     const routePath = `/subsidies/${slug}`;
-    const siblingSubsidies = pickCircularSiblings(publishedSubsidies, subIdx, 4, (x) => x.category === sub.category);
+    const subEnrich = getSubsidyEnrichment(sub);
+    const siblingSubsidies = pickCircularSiblings(
+      publishedSubsidies,
+      subIdx,
+      6,
+      (x) => (x.state || 'All India') === stateName || x.category === sub.category
+    );
     const matchedGuides = pickRelatedGuides(`${sub.title} ${sub.category} ${sub.description || ''} ${stateName}`, 2);
     const siblingSubHtml = renderRelatedLinksSection(
-      `Related Verified ${sub.category || 'Government'} Subsidies`,
+      `Related Verified ${sub.category || 'Government'} Subsidies (${siblingSubsidies.length})`,
       siblingSubsidies.map((s) => ({
         href: `/subsidies/${s.slug || s.id}`,
         label: s.title,
@@ -1207,9 +1216,19 @@ function runPrerender(): void {
         meta: `${g.readTimeMinutes} min read`,
       }))
     );
+    const subFaqsHtml = renderEnrichedFaqsHtml(`Frequently Asked Questions — ${sub.title}`, subEnrich.faqs);
+    const subFaqSchema = buildFaqSchema(subEnrich.faqs);
+    const subSchemas: Array<Record<string, any>> = [
+      getGovernmentServiceSchema(sub),
+      ...(subFaqSchema ? [subFaqSchema] : []),
+    ];
+
     const bodyHtml = `
-      <article class="bg-white p-6 rounded-xl border border-gray-200 space-y-4">
-        <div class="text-xs font-semibold text-emerald-700">${escapeHtml(sub.category)} · ${escapeHtml(stateName)} · Verified Scheme${sub.lastVerified ? ` · Verified ${escapeHtml(sub.lastVerified)}` : ''}</div>
+      <article class="bg-white p-6 rounded-xl border border-gray-200 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-emerald-700">
+          <span>${escapeHtml(sub.category)} · ${escapeHtml(stateName)} · Verified Scheme</span>
+          <span class="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-mono text-emerald-800">Verified: ${escapeHtml(subEnrich.lastVerifiedDate)}</span>
+        </div>
         <h1 class="text-2xl font-bold text-gray-900">${escapeHtml(sub.title)} (2026): Benefit, Eligibility &amp; Online Application</h1>
         <p class="text-gray-700 leading-relaxed">${escapeHtml(sub.description || sub.shortDescription || '')}</p>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg text-sm">
@@ -1217,13 +1236,15 @@ function runPrerender(): void {
           <div><dt class="font-bold text-gray-600">Subsidy / Financial Benefit:</dt><dd class="font-bold text-emerald-800">${escapeHtml(benefit)}</dd></div>
           <div><dt class="font-bold text-gray-600">Target Beneficiary:</dt><dd>${escapeHtml(sub.beneficiaryType || 'Eligible Indian Citizens / MSMEs / Farmers')}</dd></div>
           <div><dt class="font-bold text-gray-600">Geographic Coverage &amp; Mode:</dt><dd>${escapeHtml(stateName)}${sub.applicationMode ? ` · ${escapeHtml(sub.applicationMode)}` : ''}</dd></div>
-          <div class="sm:col-span-2"><dt class="font-bold text-gray-600">Official Government Portal:</dt><dd><a href="${escapeHtml(sub.applicationUrl || sub.officialSourceUrl || sub.sourceUrl || '#')}" class="text-blue-700 underline" rel="noopener noreferrer">${escapeHtml(sub.officialSource || sub.applicationUrl || sub.sourceUrl || 'Official Portal')}</a></dd></div>
+          <div class="sm:col-span-2"><dt class="font-bold text-gray-600">Official Government Portal (.gov.in / .nic.in):</dt><dd><a href="${escapeHtml(subEnrich.officialPortalUrl)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(subEnrich.officialSourceLabel)} — ${escapeHtml(subEnrich.officialPortalUrl)}</a></dd></div>
         </dl>
         ${sub.benefits ? renderListSection('Detailed Scheme Benefits & Assistance Structure', sub.benefits, false) : ''}
-        ${sub.eligibility ? renderListSection('Eligibility Criteria (पात्रता मापदंड)', sub.eligibility, false) : ''}
-        ${sub.documentsRequired && sub.documentsRequired.length ? renderListSection('Required Documents (आवश्यक दस्तावेज)', sub.documentsRequired, false) : ''}
-        ${sub.applicationProcess ? renderListSection('How to Apply Online (आवेदन प्रक्रिया)', sub.applicationProcess, Array.isArray(sub.applicationProcess)) : ''}
+        ${renderListSection('Eligibility Criteria & Income / Demographic Thresholds (पात्रता मापदंड)', subEnrich.eligibilityCriteria, false)}
+        ${renderListSection('Exact Required Documents Checklist (आवश्यक दस्तावेज)', subEnrich.documentsChecklist, false)}
+        ${renderListSection('How to Apply Online (ऑनलाइन आवेदन प्रक्रिया)', subEnrich.onlineSteps, true)}
+        ${renderListSection('Offline Application via CSC / District Nodal Office (ऑफलाइन प्रक्रिया)', subEnrich.offlineSteps, true)}
         ${sub.sourceNotes ? `<p class="text-xs text-gray-600 bg-slate-50 p-3 rounded-lg"><strong>Verification Note:</strong> ${escapeHtml(sub.sourceNotes)}</p>` : ''}
+        ${subFaqsHtml}
         ${siblingSubHtml}
         ${guideSubHtml}
         <div class="text-xs text-gray-500 pt-4 border-t flex flex-wrap gap-4">
@@ -1245,7 +1266,7 @@ function runPrerender(): void {
         { name: 'Subsidies & Benefits', path: '/subsidies' },
         { name: sub.title, path: routePath },
       ],
-      jsonLd: getGovernmentServiceSchema(sub),
+      jsonLd: subSchemas,
       bodyHtml,
     };
 
@@ -1373,6 +1394,7 @@ function runPrerender(): void {
       title: pageTitle,
       description: pageDescription,
       ogType: 'article',
+      noIndex: !isIndexableInvestment(inv),
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Sovereign Investments', path: '/investments' },
@@ -1996,6 +2018,7 @@ function runPrerender(): void {
       title: portalTitle,
       description: portalDescription,
       ogType: 'article',
+      noIndex: !isIndexableOfficialSource(src),
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Official Sources', path: '/official-sources' },
@@ -2105,6 +2128,10 @@ function runPrerender(): void {
       }))
     );
 
+    const stateEnrich = getStateHubEnrichment(st.state, st);
+    const stateFaqsHtml = renderEnrichedFaqsHtml(`Frequently Asked Questions — ${st.state} Subsidies & Portals`, stateEnrich.faqs);
+    const stateFaqSchema = buildFaqSchema(stateEnrich.faqs);
+
     writeRouteHtml(templateHtml, {
       routePath: `/opportunities/state/${stateSlug}`,
       title: `${st.state} Government Opportunities, Verified Subsidies & Official Portal | SarkarSaathi`,
@@ -2114,27 +2141,28 @@ function runPrerender(): void {
         { name: 'Opportunities', path: '/opportunities' },
         { name: st.state, path: `/opportunities/state/${stateSlug}` },
       ],
+      jsonLd: stateFaqSchema ? [stateFaqSchema] : undefined,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 space-y-5">
-          <div class="text-xs font-semibold text-emerald-700 uppercase">Verified State Governance Directory · ${escapeHtml(st.type || 'State')} · ${escapeHtml(st.authority)}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-emerald-700 uppercase">
+            <span>Verified State Governance Directory · ${escapeHtml(st.type || 'State')} · ${escapeHtml(st.authority)}</span>
+            <span class="bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-mono text-emerald-800">Verified: ${escapeHtml(stateEnrich.lastVerifiedDate)}</span>
+          </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(st.state)} Government Subsidies, Innovation Grants &amp; Official Portal (${escapeHtml(st.name)})</h1>
           <p class="text-gray-700 leading-relaxed">${escapeHtml(st.description || '')} Citizens, farmers, students, and Udyam-registered MSMEs residing or operating in ${escapeHtml(st.state)} can use this verified state directory to access authenticated ${escapeHtml(st.type === 'UT' ? 'Union Territory' : 'State')} e-Governance workflows alongside Central Ministry welfare and startup grants.</p>
           <div class="text-sm bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-1">
-            <div><span class="font-bold text-blue-900">Official ${escapeHtml(st.state)} Portal: </span><a href="${escapeHtml(st.officialUrl || '')}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(st.name)} (.gov.in)</a></div>
+            <div><span class="font-bold text-blue-900">Official ${escapeHtml(st.state)} Portal (.gov.in / .nic.in): </span><a href="${escapeHtml(stateEnrich.officialPortalUrl)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(st.name)} (${escapeHtml(stateEnrich.officialPortalUrl)})</a></div>
             <div class="text-xs text-blue-900">Nodal Authority: ${escapeHtml(st.authority)} · Always confirm <code>https://</code> government domain ownership before uploading Aadhaar, land records, or Udyam certificates.</div>
           </div>
           ${servicesHtml}
           ${subsidyListHtml}
+          ${renderListSection(`Eligibility Criteria & Income / Domicile Rules in ${st.state}`, stateEnrich.eligibilityCriteria, false)}
+          ${renderListSection(`Required Documents Checklist for ${st.state} Schemes`, stateEnrich.documentsChecklist, false)}
+          ${renderListSection(`Step-by-Step Online Application (${st.name})`, stateEnrich.onlineSteps, true)}
+          ${renderListSection(`Offline Application via CSC / District Industries Centre in ${st.state}`, stateEnrich.offlineSteps, true)}
           ${tenderListHtml}
           ${oppListHtml}
-          <section class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-sm">
-            <h2 class="font-bold text-base text-gray-900">How Residents &amp; MSMEs in ${escapeHtml(st.state)} Prepare for DBT &amp; Portal Applications</h2>
-            <ol class="list-decimal pl-5 space-y-1 text-gray-700">
-              <li>Verify NPCI Aadhaar-seeding status on your primary bank account so Direct Benefit Transfers from ${escapeHtml(st.state)} welfare departments and Central Ministries clear without PFMS rejection.</li>
-              <li>Keep digital copies of domicile/residence proof in ${escapeHtml(st.state)}, Aadhaar-linked mobile OTP access, and Udyam Registration certificates ready before initiating workflows on ${escapeHtml(st.name)}.</li>
-              <li>Use our <a href="/tools" class="text-blue-700 underline font-semibold">PM Surya Ghar, PMEGP &amp; 54EC Calculators</a> to verify subsidy percentages and tax treatment prior to submitting applications.</li>
-            </ol>
-          </section>
+          ${stateFaqsHtml}
           ${stateGuideHtml}
           <div class="pt-4 border-t border-gray-100 mt-6 flex flex-wrap gap-4 text-sm font-medium">
             <a href="/opportunities" class="text-blue-700 underline">← Curated National Grants</a>
@@ -2186,14 +2214,28 @@ function runPrerender(): void {
     const secSubsidies = publishedSubsidies.filter((sub) => {
       const hay = `${sub.title} ${sub.category || ''} ${sub.description || ''}`;
       return secRegex.test(hay);
-    }).slice(0, 8);
+    });
+    const relatedSecSubsidies = (secSubsidies.length >= 4 ? secSubsidies : [...secSubsidies, ...publishedSubsidies.filter((s) => !secSubsidies.includes(s))]).slice(0, 6);
+
+    const secEnrich = getSectorHubEnrichment(sec, secLabel);
+    const secFaqsHtml = renderEnrichedFaqsHtml(`Frequently Asked Questions — ${secLabel}`, secEnrich.faqs);
+    const secFaqSchema = buildFaqSchema(secEnrich.faqs);
+    const secGuides = pickRelatedGuides(`${secLabel} subsidy grant msme solar`, 2);
+    const secGuideHtml = renderRelatedLinksSection(
+      `Recommended Handbooks for ${secLabel}`,
+      secGuides.map((g) => ({
+        href: `/guides/${g.slug}`,
+        label: g.title,
+        meta: `${g.readTimeMinutes} min read`,
+      }))
+    );
 
     const oppListHtml = secOpps.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Curated ${escapeHtml(secLabel)} National Grants &amp; Fellowships (${secOpps.length})</h2><ul class="space-y-3">${secOpps.map(o => `<li><a href="/opportunities/${escapeHtml(o.slug || o.id)}" class="font-bold text-blue-800 underline">${escapeHtml(o.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(o.authority || 'Government of India')} (${escapeHtml(o.fundingAmount || o.sector || 'National Call')})</span></li>`).join('\n')}</ul></section>`
+      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Curated ${escapeHtml(secLabel)} National Grants &amp; Fellowships (${secOpps.length})</h2><ul class="space-y-3">${secOpps.map(o => `<li><a href="/opportunities/${escapeHtml(o.slug || o.id)}" class="font-bold text-blue-800 underline">${escapeHtml(o.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(o.authority || 'Government of India')} (${escapeHtml(o.fundingAmount || o.sector || 'National Program')})</span></li>`).join('\n')}</ul></section>`
       : '';
 
-    const secSubsidyHtml = secSubsidies.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Related ${escapeHtml(secLabel)} Government Subsidies</h2><ul class="space-y-2">${secSubsidies.map(sub => `<li><a href="/subsidies/${escapeHtml(sub.slug)}" class="font-bold text-emerald-800 underline">${escapeHtml(sub.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(sub.maximumBenefit || sub.subsidyAmount || sub.category)}</span></li>`).join('\n')}</ul></section>`
+    const secSubsidyHtml = relatedSecSubsidies.length > 0
+      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-3">Related Verified ${escapeHtml(secLabel)} Subsidies (${relatedSecSubsidies.length})</h2><ul class="space-y-2">${relatedSecSubsidies.map(sub => `<li><a href="/subsidies/${escapeHtml(sub.slug)}" class="font-bold text-emerald-800 underline">${escapeHtml(sub.title)}</a> — <span class="text-sm text-gray-600">${escapeHtml(sub.maximumBenefit || sub.subsidyAmount || sub.category)} (${escapeHtml(sub.state || 'All India')})</span></li>`).join('\n')}</ul></section>`
       : '';
 
     writeRouteHtml(templateHtml, {
@@ -2205,13 +2247,27 @@ function runPrerender(): void {
         { name: 'Opportunities', path: '/opportunities' },
         { name: secLabel, path: `/opportunities/sector/${sec}` },
       ],
+      jsonLd: secFaqSchema ? [secFaqSchema] : undefined,
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 space-y-5">
-          <div class="text-xs font-semibold text-blue-700 uppercase">Verified Sector Research Directory</div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-blue-700 uppercase">
+            <span>Verified Sector Research Directory · ${escapeHtml(secEnrich.nodalAuthority)}</span>
+            <span class="bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-mono text-emerald-800">Verified: ${escapeHtml(secEnrich.lastVerifiedDate)}</span>
+          </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(secLabel)} — Verified Government Grants, Fellowships &amp; Subsidies</h1>
           <p class="text-gray-700 leading-relaxed">Explore curated Central Ministry innovation calls, R&amp;D fellowships, startup prototyping grants, and capital subsidy schemes relevant to the ${escapeHtml(secLabel)} ecosystem in India. Every listing links directly to verified <code>.gov.in</code> or statutory agency portals.</p>
+          <div class="text-sm bg-blue-50 p-4 rounded-xl border border-blue-200">
+            <span class="font-bold text-blue-900">Nodal Portal: </span>
+            <a href="${escapeHtml(secEnrich.officialPortalUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-bold underline">${escapeHtml(secEnrich.officialPortalName)} (${escapeHtml(secEnrich.officialPortalUrl)})</a>
+          </div>
           ${oppListHtml}
           ${secSubsidyHtml}
+          ${renderListSection(`Eligibility Criteria & Capital Thresholds (${secLabel})`, secEnrich.eligibilityCriteria, false)}
+          ${renderListSection(`Mandatory DPR & Statutory Documents Checklist`, secEnrich.documentsChecklist, false)}
+          ${renderListSection(`Step-by-Step Online Portal Application`, secEnrich.onlineSteps, true)}
+          ${renderListSection(`Offline DIC & Nodal Agency Coordination`, secEnrich.offlineSteps, true)}
+          ${secFaqsHtml}
+          ${secGuideHtml}
           <div class="pt-4 border-t border-gray-100 mt-6 flex flex-wrap gap-4 text-sm font-medium">
             <a href="/opportunities" class="text-blue-700 underline">← All Curated Grants</a>
             <a href="/guides" class="text-blue-700 underline">In-Depth Editorial Handbooks</a>
@@ -2223,25 +2279,10 @@ function runPrerender(): void {
     generatedCount++;
   }
 
-  // 8. All Curated Indexable Opportunities (in sitemap.xml) + High-Priority GSC Programmatic Slugs (all index, follow & fully enriched)
-  const priorityOppSlugs = new Set([
-    'ntpc-power-project-50',
-    'pidb-industrial-project-1',
-    'invest-india-project-1',
-    'mospi-paimana-infrastructure-project-3-road-transport-highways',
-    'pharma-infrastructure-project-19',
-    'haryana-industrial-investment-project-79',
-    'gidc-infrastructure-project-10',
-    'mospi-paimana-infrastructure-project-689-coal',
-    'delhi-urban-tech-logistics-project-40',
-    'dfccil-freight-project-49',
-    'pm-mitra-textile-park-70',
-    'union-territory-investment-project-18',
-    'state-energy-infrastructure-project-85',
-  ]);
+  // 8. All Curated Indexable Opportunities (in sitemap-index.xml) + High-Priority GSC Programmatic Slugs (all index, follow & fully enriched)
   const indexableOpportunities = curatedOpportunities;
   const priorityProgrammaticOpportunities = opportunities.filter(
-    (o) => priorityOppSlugs.has(o.slug) && !isIndexableOpportunity(o)
+    (o) => PRIORITY_GSC_OPP_SLUGS.has(o.slug) && !isIndexableOpportunity(o)
   );
   const targetOpportunities = [...indexableOpportunities, ...priorityProgrammaticOpportunities];
 
@@ -2390,6 +2431,51 @@ function runPrerender(): void {
     });
     generatedCount++;
   }
+
+  // 9. Static 404.html & 410.html (Prevents Soft-404 indexing and provides clean user navigation)
+  const notFoundMeta: PageMeta = {
+    routePath: '/404',
+    omitCanonical: true,
+    noIndex: true,
+    title: '404 Page Not Found - SarkarSaathi',
+    description: 'The requested scheme, investment, or government page could not be found on SarkarSaathi.',
+    bodyHtml: `
+      <article class="bg-white p-8 rounded-xl border border-gray-200 shadow-sm max-w-2xl mx-auto space-y-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-rose-700">HTTP 404 · Page Not Found</div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Scheme or Resource Not Found</h1>
+        <p class="text-sm sm:text-base text-gray-700 leading-relaxed">The requested URL does not exist or may have been moved. Browse our verified directories below to locate active government schemes, subsidies, and sovereign investments.</p>
+        <div class="flex flex-wrap gap-3 pt-2 text-sm font-bold">
+          <a href="/subsidies" class="px-4 py-2 bg-emerald-700 text-white rounded-lg">Verified Subsidies</a>
+          <a href="/investments" class="px-4 py-2 bg-blue-800 text-white rounded-lg">Sovereign Investments</a>
+          <a href="/guides" class="px-4 py-2 bg-gray-800 text-white rounded-lg">Editorial Guides</a>
+          <a href="/" class="px-4 py-2 bg-gray-100 text-gray-900 rounded-lg border border-gray-300">SarkarSaathi Home</a>
+        </div>
+      </article>`,
+  };
+  writeRouteHtml(templateHtml, notFoundMeta);
+  fs.writeFileSync(path.join(DIST_DIR, '404.html'), buildHtmlDocument(templateHtml, notFoundMeta), 'utf8');
+  generatedCount++;
+
+  const goneMeta: PageMeta = {
+    routePath: '/410',
+    omitCanonical: true,
+    noIndex: true,
+    title: '410 Scheme Retired or Archived - SarkarSaathi',
+    description: 'This legacy scheme entry has been retired from active publication.',
+    bodyHtml: `
+      <article class="bg-white p-8 rounded-xl border border-gray-200 shadow-sm max-w-2xl mx-auto space-y-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-amber-700">HTTP 410 · Retired Scheme</div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Scheme Entry Retired or Archived</h1>
+        <p class="text-sm sm:text-base text-gray-700 leading-relaxed">This provisional scheme URL has been permanently retired because verified official government guidelines were superseded or unavailable. Explore active verified schemes below.</p>
+        <div class="flex flex-wrap gap-3 pt-2 text-sm font-bold">
+          <a href="/subsidies" class="px-4 py-2 bg-emerald-700 text-white rounded-lg">Browse Verified Subsidies</a>
+          <a href="/investment-schemes" class="px-4 py-2 bg-blue-800 text-white rounded-lg">Small Savings Schemes</a>
+          <a href="/" class="px-4 py-2 bg-gray-100 text-gray-900 rounded-lg border border-gray-300">SarkarSaathi Home</a>
+        </div>
+      </article>`,
+  };
+  writeRouteHtml(templateHtml, goneMeta);
+  generatedCount++;
 
   console.log(`[Prerender-Static-SEO] Generated ${generatedCount} static HTML pages with unique <title>, canonical, JSON-LD, and semantic body in dist/.`);
 }

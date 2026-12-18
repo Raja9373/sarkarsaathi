@@ -47,8 +47,9 @@ export const generateCleanSlug = (input: string): string => {
 };
 
 /**
- * Detects dynamic search/filter query parameters (?search=, ?q=, ?filter=)
- * which should carry noindex, follow while clean canonical paths remain index, follow.
+ * Detects dynamic search, filter, language, or state query variants
+ * (?lang=, ?state=, ?search=, ?q=, ?filter=, ?sector=, ?category=, ?sort=, ?page=)
+ * which carry noindex, follow while clean canonical paths remain index, follow.
  */
 export const hasDynamicSearchOrFilterQuery = (search?: string): boolean => {
   const queryStr =
@@ -60,12 +61,12 @@ export const hasDynamicSearchOrFilterQuery = (search?: string): boolean => {
   if (!queryStr) return false;
   try {
     const params = new URLSearchParams(queryStr);
-    return ['search', 'q', 'filter'].some((key) => {
+    return ['search', 'q', 'filter', 'lang', 'state', 'sector', 'category', 'sort', 'page'].some((key) => {
       const val = params.get(key);
       return val !== null && val.trim() !== '';
     });
   } catch {
-    return /(?:^|[?&])(?:search|q|filter)=[^&]+/i.test(queryStr);
+    return /(?:^|[?&])(?:search|q|filter|lang|state|sector|category|sort|page)=[^&]+/i.test(queryStr);
   }
 };
 

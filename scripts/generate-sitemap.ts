@@ -1,8 +1,9 @@
-import fs from 'fs';
-import path from 'path';
-import { generateSitemap } from '../src/utils/sitemapGenerator';
+import { buildCategorizedSitemaps, generateSitemap } from '../src/utils/sitemapGenerator';
 
-const xml = generateSitemap();
-const targetPath = path.resolve(process.cwd(), 'public/sitemap.xml');
-fs.writeFileSync(targetPath, xml, 'utf-8');
-console.log('[Auto-Sitemap] Successfully synchronized public/sitemap.xml with live verified catalog.');
+generateSitemap();
+const bundle = buildCategorizedSitemaps();
+console.log(
+  `[Auto-Sitemap] Generated sitemap-index.xml (${bundle.totalUrls} canonical URLs across 4 child sitemaps: ` +
+    `core-guides=${bundle.counts.coreGuides}, schemes-subsidies=${bundle.counts.schemesSubsidies}, ` +
+    `states-opportunities=${bundle.counts.statesOpportunities}, questions=${bundle.counts.questions}) + consolidated public/sitemap.xml.`
+);

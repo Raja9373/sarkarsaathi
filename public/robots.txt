@@ -6,7 +6,9 @@ Allow: /
 Disallow: /search
 Disallow: /admin
 Disallow: /404
+Disallow: /410
 Disallow: /saved
 Disallow: /recently-viewed
 
+Sitemap: https://sarkarsaathi.org/sitemap-index.xml
 Sitemap: https://sarkarsaathi.org/sitemap.xml
