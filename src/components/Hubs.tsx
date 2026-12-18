@@ -197,7 +197,7 @@ export function HomeView({ onNavigate }: HubProps) {
         </div>
       </section>
 
-      {/* Most Searched 2026 Bonds, Portals & Procurement Rules */}
+      {/* Top Trending Government Investments & GeM FAQs (2026) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
         <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
@@ -206,7 +206,7 @@ export function HomeView({ onNavigate }: HubProps) {
                 High-Demand Official Tools &amp; Statutory Rules (2026)
               </p>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                Most Searched 2026 Bonds, Portals &amp; Procurement Rules
+                Top Trending Government Investments &amp; GeM FAQs (2026)
               </h2>
             </div>
             <a
@@ -226,13 +226,13 @@ export function HomeView({ onNavigate }: HubProps) {
                 slug: 'post-office-recurring-deposit',
                 href: '/investments/post-office-recurring-deposit',
                 kicker: '6.7% p.a. Calculator',
-                title: 'Post Office RD (PORD) Interest Rate 2026 & Maturity Calculator',
+                title: 'Post Office RD (PORD) Interest Rate 2026, Maturity Calculator & Rules',
               },
               {
                 route: '/investments',
                 slug: 'nabard-capital-gains-regular-bonds',
                 href: '/investments/nabard-capital-gains-regular-bonds',
-                kicker: 'Section 54EC Bonds',
+                kicker: '₹50L Sec 54EC Cap',
                 title: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026)',
               },
               {
@@ -243,18 +243,46 @@ export function HomeView({ onNavigate }: HubProps) {
                 title: 'Tamil Nadu SDL Yield, Auction Dates & Tax Rules (2026)',
               },
               {
-                route: '/investments',
-                slug: 'karnataka-state-development-loan',
-                href: '/investments/karnataka-state-development-loan',
-                kicker: 'RBI Retail Direct',
-                title: 'Karnataka SDL Yield, Auction Dates & Tax Rules (2026)',
+                route: '/official-sources',
+                slug: 'government-e-marketplace-gem',
+                href: '/official-sources/government-e-marketplace-gem',
+                kicker: 'gem.gov.in · GFR 149',
+                title: 'GeM Portal (2026): Direct Purchase ₹50,000 & L1 ₹10L Limit',
+              },
+              {
+                route: '/official-sources',
+                slug: 'dbt-bharat-direct-benefit-transfer',
+                href: '/official-sources/dbt-bharat-direct-benefit-transfer',
+                kicker: 'dbtbharat.gov.in',
+                title: 'DBT Bharat Portal (2026): Aadhaar Seeding & Status Check',
               },
               {
                 route: '/questions',
                 slug: 'q-tnd-007',
                 href: '/questions/q-tnd-007',
                 kicker: 'GFR Rule 149 (2026)',
-                title: 'GeM Portal Direct Purchase Limit (₹50,000 / ₹10L L1 Rule)',
+                title: 'GeM Portal Direct Purchase Limit (₹50,000 Ceiling / ₹10L L1)',
+              },
+              {
+                route: '/investment-schemes',
+                slug: 'c2s-programme',
+                href: '/investment-schemes/c2s-programme',
+                kicker: 'c2s.gov.in · MeitY',
+                title: 'Chips to Startup (C2S) Programme: ₹5 Cr Grant & Eligibility',
+              },
+              {
+                route: '/official-sources',
+                slug: 'west-bengal-portal',
+                href: '/official-sources/west-bengal-portal',
+                kicker: 'wb.gov.in (2026)',
+                title: 'West Bengal Portal: Lakshmir Bhandar, MSME & Direct Links',
+              },
+              {
+                route: '/investments',
+                slug: 'karnataka-state-development-loan',
+                href: '/investments/karnataka-state-development-loan',
+                kicker: 'RBI Retail Direct',
+                title: 'Karnataka SDL Yield, Auction Dates & Tax Rules (2026)',
               },
               {
                 route: '/official-sources',

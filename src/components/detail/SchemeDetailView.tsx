@@ -61,8 +61,8 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
     const articleLd = {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: `${item.title} — Official Guidelines, Incentives & Application Steps`,
-      description: item.description || `${item.title} scheme details.`,
+      headline: item.seoTitle || `${item.title} — Official Guidelines, Incentives & Application Steps`,
+      description: item.seoDescription || item.description || `${item.title} scheme details.`,
       author: {
         '@type': 'Organization',
         name: 'SarkarSaathi Editorial & Scheme Research Desk',
@@ -129,12 +129,42 @@ export const SchemeDetailView: React.FC<SchemeDetailViewProps> = ({ item }) => {
 
         <div>
           <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight mb-2 sm:mb-3">
-            {item.title}
+            {item.seoH1 || item.title}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-4xl">
             {item.description}
           </p>
         </div>
+
+        {(item.quickAnswerText || (item.officialLinks && item.officialLinks.length > 0)) && (
+          <div className="p-4 sm:p-5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>2026 Grant Limits, Eligibility &amp; Official Portal Links</span>
+            </h2>
+            {item.quickAnswerText && (
+              <p className="text-sm text-slate-800 font-medium leading-relaxed">
+                {item.quickAnswerText}
+              </p>
+            )}
+            {item.officialLinks && item.officialLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {item.officialLinks.map((lnk) => (
+                  <a
+                    key={lnk.url}
+                    href={lnk.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-300 hover:border-emerald-500 rounded-lg text-xs font-bold text-emerald-900 transition"
+                  >
+                    <span>{lnk.label}</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Core Scheme Parameter Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-2">

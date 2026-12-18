@@ -208,12 +208,17 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
     assert.ok(res.prematureValueAt3Years > 180000);
   });
 
-  it('13. High-CTR overrides, portal guides, and 4+ visible FAQs resolve cleanly across top-impression pages', () => {
+  it('13. High-CTR overrides, C2S Programme, portal guides, and 4+ visible FAQs resolve cleanly across top-impression pages', () => {
     const pord = getInvestmentHighCtrOverride('post-office-recurring-deposit');
-    assert.ok(pord && pord.seoTitle.includes('6.7% p.a.') && pord.faqs.length >= 4);
+    assert.ok(pord && pord.seoTitle.includes('Post Office RD (PORD) Interest Rate 2026, Maturity Calculator & Rules') && pord.faqs.length >= 4);
+    const customRateRes = calculatePostOfficeRdMaturity(5000, 5, 7.2);
+    assert.ok(customRateRes.maturityValue > 356830);
 
     const nabard = getInvestmentHighCtrOverride('nabard-capital-gains-regular-bonds');
-    assert.ok(nabard && nabard.seoTitle.includes('NABARD 54EC') && nabard.faqs.length >= 4);
+    assert.ok(nabard && nabard.seoTitle.includes('NABARD 54EC') && nabard.officialLinks && nabard.officialLinks.length >= 2 && nabard.faqs.length >= 4);
+
+    const c2s = investmentSchemeRepository.getBySlug('c2s-programme');
+    assert.ok(c2s && c2s.seoTitle && c2s.officialLinks && c2s.officialLinks.length >= 2 && c2s.faqs && c2s.faqs.length >= 4);
 
     const tnSdl = getInvestmentHighCtrOverride('tamil-nadu-state-development-loan');
     assert.ok(tnSdl && tnSdl.seoTitle.includes('RBI Retail Direct Yield, Auction Dates & Tax Rules (2026)'));
@@ -229,9 +234,19 @@ describe('SEO Canonical & Detail Page Verification Tests', () => {
       assert.ok(visibleFaqs.length >= 4, `Expected >= 4 visible FAQs for ${qSlug}`);
     }
 
-    for (const portalSlug of ['mca21-v3-portal', 'pfrda-nps-portal', 'national-single-window-system-nsws']) {
+    const gemAnswerWords = (getQuestionHighCtrOverride('q-tnd-007')?.directAnswer || '').trim().split(/\s+/).length;
+    assert.ok(gemAnswerWords >= 40 && gemAnswerWords <= 60, `Expected 40-60 words for q-tnd-007 quick answer, got ${gemAnswerWords}`);
+
+    for (const portalSlug of [
+      'mca21-v3-portal',
+      'pfrda-nps-portal',
+      'national-single-window-system-nsws',
+      'government-e-marketplace-gem',
+      'dbt-bharat-direct-benefit-transfer',
+      'west-bengal-portal',
+    ]) {
       const src = getOfficialSourceBySlug(portalSlug);
-      assert.ok(src && src.seoTitle && src.loginSteps && src.loginSteps.length >= 4);
+      assert.ok(src && src.seoTitle && src.loginSteps && src.loginSteps.length >= 4, `Expected enriched portal fields for ${portalSlug}`);
       const faqs = getOfficialPortalFaqs(src!);
       assert.ok(faqs.length >= 4);
     }

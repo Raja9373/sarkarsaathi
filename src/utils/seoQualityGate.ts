@@ -157,9 +157,23 @@ export function isIndexableInvestment(inv: Partial<Investment> | null | undefine
  * browsable in-app with noindex, follow to prevent doorway duplication with
  * /opportunities/state/:state pages.
  */
+const EXPLICIT_INDEXABLE_OFFICIAL_SOURCE_SLUGS = new Set<string>([
+  'west-bengal-portal',
+]);
+
 export function isIndexableOfficialSource(src: Partial<OfficialSource> | null | undefined): boolean {
   if (!src || !src.name || !src.officialUrl) return false;
-  return src.type === 'CENTRAL';
+  if (src.type === 'CENTRAL') return true;
+  const slug = String(
+    src.slug ||
+      src.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+  )
+    .trim()
+    .toLowerCase();
+  return EXPLICIT_INDEXABLE_OFFICIAL_SOURCE_SLUGS.has(slug);
 }
 
 export function getOpportunityIndexSummary(opportunities: Opportunity[]): {

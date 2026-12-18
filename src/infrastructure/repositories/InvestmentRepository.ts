@@ -3895,6 +3895,81 @@ export class InvestmentSchemeRepository implements Repository<InvestmentScheme> 
         "answer": "NCAP accelerates industrial infrastructure upgrades by driving the adoption of cleaner fuels (PNG, biomass), mandating 24x7 online emission monitoring, and supporting industrial cluster green buffers and common effluent/air treatment infrastructure."
       }
     ]
+  },
+  {
+    "id": "sch-72",
+    "title": "Chips to Startup (C2S) Programme — MeitY Semiconductor & VLSI Design Grant",
+    "slug": "c2s-programme",
+    "seoTitle": "Chips to Startup (C2S) Programme (MeitY) 2026: ₹5 Cr Grant Limit, Eligibility & Official Portal",
+    "seoH1": "Chips to Startup (C2S) Programme (MeitY) 2026: Eligibility, Grant Limits & How to Apply",
+    "seoDescription":
+      "MeitY Chips to Startup (C2S) Programme 2026 guide: Up to ₹5 Crore R&D/ASIC tape-out funding (₹250 Cr total outlay), C-DAC ChipIN EDA tools, academic & startup eligibility & c2s.gov.in links.",
+    "quickAnswerText":
+      "The Chips to Startup (C2S) Programme by MeitY (total outlay ₹250 Crore under India Semiconductor Mission) provides R&D and silicon tape-out grants of up to ₹1–5 Crore per approved proposal plus free enterprise EDA tool access via C-DAC's ChipIN Centre to academic institutions, startups, and MSMEs building indigenous ASICs, SoCs, FPGAs, and IP cores across India.",
+    "officialLinks": [
+      { "label": "C2S Official Portal (c2s.gov.in)", "url": "https://www.c2s.gov.in/" },
+      { "label": "Ministry of Electronics & IT (meity.gov.in)", "url": "https://www.meity.gov.in/" },
+      { "label": "India Semiconductor Mission (ism.gov.in)", "url": "https://ism.gov.in/" }
+    ],
+    "description": "Flagship national semiconductor talent and R&D capacity-building programme launched by the Ministry of Electronics and Information Technology (MeitY) with C-DAC as nodal agency. With an outlay of ₹250 Crore over 5 years, the Chips to Startup (C2S) Programme aims to train 85,000+ industry-ready VLSI engineers and enable 175+ ASICs, working prototypes, and IP cores across 110+ academic institutions, R&D labs, startups, and MSMEs.",
+    "authority": "Ministry of Electronics and Information Technology (MeitY) / C-DAC, Government of India",
+    "category": "Semiconductor Design & Deep-Tech R&D",
+    "status": "ACTIVE / ONGOING COHORTS (2026)",
+    "sourceUrl": "https://www.c2s.gov.in/",
+    "sourceAuthority": "MeitY / Centre for Development of Advanced Computing (C-DAC)",
+    "verificationStatus": "VERIFIED",
+    "eligibility": "Recognized Indian Academic Institutions (IITs, NITs, IIITs, State Engineering Colleges), R&D Organizations, DIPP-recognized Startups, and Udyam-registered MSMEs proposing end-to-end VLSI/System-on-Chip (SoC), ASIC, or FPGA hardware designs under Category I, II, or III.",
+    "benefits": "Direct R&D financial grant (typically ₹1 Crore to ₹5 Crore depending on Category I/II/III silicon complexity), centralized access to commercial Synopsys, Cadence, Siemens, and Ansys EDA tools via ChipIN Centre, MPW (Multi-Project Wafer) fabrication shuttles, and ASIC packaging/testing support.",
+    "applicationProcess": "Prepare a detailed technical design specification (RTL to GDSII plan, manpower, and silicon target) and submit online through https://www.c2s.gov.in/ during open MeitY/C-DAC Call for Proposals.",
+    "implementingAuthority": "Ministry of Electronics and Information Technology (MeitY) & C-DAC (Nodal Implementing Agency)",
+    "lastVerifiedDate": "2026-12-18",
+    "completenessLevel": "COMPLETE",
+    "targetBeneficiaries": "B.Tech/M.Tech/PhD VLSI Scholars, Engineering Universities, Semiconductor Fabless Startups, and Electronic System Design MSMEs",
+    "financialParameters": "Total Programme Outlay: ₹250 Crore. Category-I (System/SoC/Complex ASIC): up to ₹5 Crore grant; Category-II (Medium ASIC/IP Core): up to ₹2.5 Crore; Category-III (Academic Prototyping & Capacity Building): up to ₹1 Crore plus shared ChipIN EDA cloud licenses and MPW shuttle fabrication costs.",
+    "objective": "Create a skilled semiconductor design workforce of 85,000+ engineers across B.Tech, M.Tech, and PhD levels while driving domestic fabless chip innovation, RTL-to-GDSII tape-outs, and startup spin-offs aligned with the India Semiconductor Mission (ISM) and DLI scheme.",
+    "coverage": "Pan-India across all States and Union Territories (113+ participating institutions & fabless startups).",
+    "incentives": "Up to 100% R&D grant-in-aid covering VLSI lab equipment, fellowship stipends, centralized EDA tool licenses via ChipIN, and subsidized foundry MPW tape-out charges.",
+    "howToUnderstand": "Chips to Startup (C2S) is a ₹250 Crore Government of India chip-design grant run by MeitY and C-DAC that gives colleges, startups, and MSMEs ₹1–5 Crore funding plus free access to world-class semiconductor design software and chip fabrication shuttles.",
+    "registrationProcess": [
+      "Monitor open Call for Proposals (CFP) notifications on https://www.c2s.gov.in/ and https://www.meity.gov.in/.",
+      "Form a Principal Investigator (PI) / Co-PI team (including industry startup or academic partner under Category I/II/III).",
+      "Submit Project Proposal detailing chip architecture, node/foundry plan, manpower budget, and deliverable milestones on c2s.gov.in.",
+      "Defend technical feasibility before the MeitY Project Review and Steering Group (PRSG).",
+      "On sanction, onboard onto C-DAC's ChipIN Centre for centralized EDA tool access, MPW tape-out slots, and phased grant release."
+    ],
+    "requiredDocuments": [
+      "Detailed Project Proposal (DPR) in MeitY C2S format covering target ASIC/SoC/IP specifications",
+      "Institutional Registration / AICTE-UGC Approval or DPIIT Startup / Udyam MSME Certificate",
+      "Curriculum Vitae & track record of Chief Investigator (CI) / Co-Investigators in VLSI design",
+      "Endorsement Letter from Head of Institution / Authorized Signatory and PFMS Bank Mandate Form",
+      "Industry / Startup Co-development MoU (mandatory for Category I collaborative proposals)"
+    ],
+    "importantConditions": [
+      "Proposals must deliver tangible silicon/FPGA/IP outcomes aligned with C2S category milestones (not purely theoretical coursework).",
+      "All participating institutions must adhere to MeitY PFMS EAT module accounting and quarterly PRSG milestone reviews."
+    ],
+    "exclusions": [
+      "Purely commercial PCB assembly or non-semiconductor software trading projects without VLSI/IC/IP design.",
+      "Duplicate funding claims already fully financed under MeitY DLI (Design Linked Incentive) for the identical tape-out milestone."
+    ],
+    "faqs": [
+      {
+        "question": "What is the funding limit and total budget under the Chips to Startup (C2S) Programme?",
+        "answer": "The MeitY Chips to Startup (C2S) Programme has a ₹250 Crore 5-year budget, offering project grants typically ranging from ₹1 Crore (Category III) up to ₹5 Crore (Category I complex SoC/ASICs), plus free centralized EDA software and MPW tape-out access via C-DAC's ChipIN Centre."
+      },
+      {
+        "question": "Who is eligible to apply for the C2S Programme in 2026?",
+        "answer": "Indian academic institutions (IITs, NITs, IIITs, public/private universities), government R&D labs, DPIIT-recognized semiconductor startups, and MSMEs collaborating on ASIC/SoC/FPGA/IP development can apply via c2s.gov.in."
+      },
+      {
+        "question": "How is Chips to Startup (C2S) different from the Design Linked Incentive (DLI) scheme?",
+        "answer": "C2S (c2s.gov.in) focuses on R&D grants, academic capacity building, and early prototype tape-outs (₹1–5 Cr), whereas DLI (ism.gov.in) provides commercial fabless startups up to ₹15 Crore in 50% product design reimbursement plus 4–6% deployment incentives on net sales."
+      },
+      {
+        "question": "What official portals govern C2S Programme applications and ChipIN EDA access?",
+        "answer": "All C2S proposals, guidelines, and ChipIN Centre EDA tool allocations are published strictly on https://www.c2s.gov.in/ and https://www.meity.gov.in/ under the Ministry of Electronics and Information Technology."
+      }
+    ]
   }
 
 ];

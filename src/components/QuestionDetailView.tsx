@@ -166,11 +166,11 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
           {ctrOverride?.h1 || question.canonical_question}
         </h1>
 
-        {/* Short Executive Direct Answer Box Immediately Below H1 */}
-        <div className="bg-blue-50/75 border border-blue-200 p-4 sm:p-5 rounded-xl mb-6">
+        {/* Crisp Quick Answer Box Immediately Below H1 (40-60 words) */}
+        <div className="bg-blue-50/75 border border-blue-200 p-4 sm:p-5 rounded-xl mb-5">
           <h2 className="text-xs font-extrabold text-blue-900 uppercase tracking-wider mb-1.5 flex items-center">
             <CheckCircle2 className="w-4 h-4 mr-1.5 text-blue-600 shrink-0" />
-            Direct Answer (2026 Official Rule)
+            Quick Answer Box — 2026 Official Rule
           </h2>
           <p className="text-slate-900 text-sm sm:text-base font-semibold leading-relaxed">
             {currentShortAnswer}
@@ -213,6 +213,68 @@ export function QuestionDetailView({ question, onNavigate, onBack }: QuestionDet
             </div>
           </div>
         )}
+
+        {/* Official Rule Citations & 3 Related Q&A Links Right After Quick Answer */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+            <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <span>Official Rule Citations ({question.source_publisher})</span>
+            </h2>
+            <p className="text-xs font-semibold text-slate-900 leading-snug">
+              {question.source_title}
+            </p>
+            {question.supporting_claims && question.supporting_claims.length > 0 && (
+              <ul className="text-xs text-slate-700 space-y-1">
+                {question.supporting_claims.slice(0, 2).map((c, idx) => (
+                  <li key={idx} className="leading-snug">
+                    <span className="font-semibold text-slate-900">• {c.citation_source}:</span> {c.claim}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {question.official_source_urls.slice(0, 2).map((url, idx) => (
+                <a
+                  key={idx}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-200 hover:border-blue-400 rounded-lg text-[11px] font-bold text-blue-700 transition"
+                >
+                  <span>{url.replace('https://', '').split('/')[0]}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {relatedQuestions.length > 0 && (
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+              <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <HelpCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>3 Related Verified Q&amp;As</span>
+              </h2>
+              <ul className="space-y-2">
+                {relatedQuestions.slice(0, 3).map((rel) => (
+                  <li key={rel.id}>
+                    <a
+                      href={`/questions/${rel.slug}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate('/questions', rel.slug);
+                      }}
+                      className="text-xs font-bold text-blue-800 hover:text-blue-950 hover:underline leading-snug flex items-start justify-between gap-2"
+                    >
+                      <span>{rel.canonical_question}</span>
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0 mt-0.5 text-blue-600" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
 
         {/* Language Switcher Bar */}
         {(hasHindi || hasHinglish) && (

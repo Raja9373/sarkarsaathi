@@ -587,7 +587,7 @@ if (!fs.existsSync(DIST_DIR)) {
     'investments/54ec-capital-gains-bonds',
     'investments/rites-corporate-debt',
     'investments/consumption-fmcg-thematic-fund',
-    'official-sources/west-bengal-portal',
+    'official-sources/bihar-portal',
   ];
   const indexabilityFailures: string[] = [];
   for (const pubPath of highValueCanonicalPaths) {
@@ -714,16 +714,20 @@ if (!fs.existsSync(DIST_DIR)) {
       : 'Missing crawlable <a href> links in Hubs.tsx or SubsidyViews.tsx'
   );
 
-  // Verify high-CTR 2026 GSC priority pages, single FAQPage schema, 4+ visible FAQs & homepage link boost
+  // Verify high-CTR 2026 GSC priority pages, single FAQPage + BreadcrumbList schema, 4+ visible FAQs & homepage link boost
   const highCtrTargets = [
-    { rel: 'investments/post-office-recurring-deposit', titlePart: 'Post Office Recurring Deposit (PORD) Interest Rate 2026 (6.7% p.a.)' },
+    { rel: 'investments/post-office-recurring-deposit', titlePart: 'Post Office RD (PORD) Interest Rate 2026, Maturity Calculator &amp; Rules' },
     { rel: 'investments/nabard-capital-gains-regular-bonds', titlePart: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026)' },
     { rel: 'investments/tamil-nadu-state-development-loan', titlePart: 'RBI Retail Direct Yield, Auction Dates &amp; Tax Rules (2026)' },
     { rel: 'investments/karnataka-state-development-loan', titlePart: 'RBI Retail Direct Yield, Auction Dates &amp; Tax Rules (2026)' },
-    { rel: 'questions/q-tnd-007', titlePart: 'Direct Purchase on GeM Portal? (2026 GFR Rule 149)' },
+    { rel: 'investment-schemes/c2s-programme', titlePart: 'Chips to Startup (C2S) Programme (MeitY) 2026' },
+    { rel: 'questions/q-tnd-007', titlePart: 'GeM Direct Purchase Limit 2026' },
     { rel: 'questions/q-gi-022', titlePart: '[2026 Official Rule]' },
     { rel: 'questions/q-gi-023', titlePart: '[2026 Official Rule]' },
     { rel: 'questions/q-os-010', titlePart: '[2026 Official Rule]' },
+    { rel: 'official-sources/government-e-marketplace-gem', titlePart: 'GeM Portal (gem.gov.in) 2026' },
+    { rel: 'official-sources/dbt-bharat-direct-benefit-transfer', titlePart: 'DBT Bharat Portal (dbtbharat.gov.in) 2026' },
+    { rel: 'official-sources/west-bengal-portal', titlePart: 'West Bengal Official Portal (wb.gov.in) 2026' },
     { rel: 'official-sources/mca21-v3-portal', titlePart: 'MCA21 V3 Portal Login, Company Registration &amp; LLP Filing Guide (2026)' },
     { rel: 'official-sources/pfrda-nps-portal', titlePart: 'PFRDA Official Portal (pfrda.org.in): NPS, APY &amp; Pension Fund Rules Guide (2026)' },
     { rel: 'official-sources/national-single-window-system-nsws', titlePart: 'National Single Window System (NSWS' },
@@ -737,11 +741,12 @@ if (!fs.existsSync(DIST_DIR)) {
     }
     const html = fs.readFileSync(f, 'utf8');
     const faqSchemaCount = (html.match(/"FAQPage"/g) || []).length;
+    const hasBreadcrumb = html.includes('"@type":"BreadcrumbList"') || html.includes('"breadcrumb":{"@type":"BreadcrumbList"');
     const hasTitlePart = html.includes(t.titlePart);
     const hasCanonical = html.includes(`rel="canonical" href="https://sarkarsaathi.org/${t.rel}"`);
     const hasIndexFollow = html.includes('content="index, follow') && !html.includes('content="noindex');
-    if (!hasTitlePart || faqSchemaCount !== 1 || !hasCanonical || !hasIndexFollow) {
-      highCtrFailures.push(`${t.rel} (title=${hasTitlePart}, faqSchemas=${faqSchemaCount}, canonical=${hasCanonical}, index=${hasIndexFollow})`);
+    if (!hasTitlePart || faqSchemaCount !== 1 || !hasBreadcrumb || !hasCanonical || !hasIndexFollow) {
+      highCtrFailures.push(`${t.rel} (title=${hasTitlePart}, faqSchemas=${faqSchemaCount}, breadcrumb=${hasBreadcrumb}, canonical=${hasCanonical}, index=${hasIndexFollow})`);
     }
   }
   const homepageHighCtrLinks = [
@@ -749,7 +754,11 @@ if (!fs.existsSync(DIST_DIR)) {
     '/investments/nabard-capital-gains-regular-bonds',
     '/investments/tamil-nadu-state-development-loan',
     '/investments/karnataka-state-development-loan',
+    '/investment-schemes/c2s-programme',
     '/questions/q-tnd-007',
+    '/official-sources/government-e-marketplace-gem',
+    '/official-sources/dbt-bharat-direct-benefit-transfer',
+    '/official-sources/west-bengal-portal',
     '/official-sources/mca21-v3-portal',
     '/official-sources/pfrda-nps-portal',
     '/official-sources/national-single-window-system-nsws',
@@ -758,7 +767,7 @@ if (!fs.existsSync(DIST_DIR)) {
     (href) => !rootHtml.includes(`href="${href}"`) || !hubsSrc.includes(href)
   );
   check(
-    'High-CTR GSC Pages, Single FAQPage Schema & Homepage Internal Link Boost',
+    'High-CTR GSC Pages, Single FAQPage + BreadcrumbList Schema & Homepage Internal Link Boost',
     highCtrFailures.length === 0 && missingHomeLinks.length === 0,
     highCtrFailures.length === 0 && missingHomeLinks.length === 0
       ? `All ${highCtrTargets.length} high-CTR target pages & all ${homepageHighCtrLinks.length} homepage links verified in dist/ and Hubs.tsx`

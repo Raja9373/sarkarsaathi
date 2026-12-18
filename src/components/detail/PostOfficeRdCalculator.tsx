@@ -58,10 +58,11 @@ export function calculatePostOfficeRdMaturity(
 export const PostOfficeRdCalculator: React.FC = () => {
   const [monthlyDeposit, setMonthlyDeposit] = useState<number>(5000);
   const [tenureYears, setTenureYears] = useState<5 | 10>(5);
+  const [annualRate, setAnnualRate] = useState<number>(PORD_ANNUAL_RATE);
 
   const result = useMemo(
-    () => calculatePostOfficeRdMaturity(monthlyDeposit, tenureYears, PORD_ANNUAL_RATE),
-    [monthlyDeposit, tenureYears]
+    () => calculatePostOfficeRdMaturity(monthlyDeposit, tenureYears, annualRate),
+    [monthlyDeposit, tenureYears, annualRate]
   );
 
   const presets = [500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
@@ -73,6 +74,12 @@ export const PostOfficeRdCalculator: React.FC = () => {
       return;
     }
     setMonthlyDeposit(Math.min(500000, Math.max(0, num)));
+  };
+
+  const handleRateChange = (val: string) => {
+    const parsed = Number(val);
+    if (Number.isNaN(parsed)) return;
+    setAnnualRate(Math.min(15, Math.max(1, parsed)));
   };
 
   return (
@@ -189,14 +196,36 @@ export const PostOfficeRdCalculator: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                Notified Interest Rate (2026)
-              </span>
-              <span className="text-lg font-extrabold text-emerald-700 tabular-nums">
-                6.70% p.a.
-              </span>
-              <span className="text-[11px] text-slate-500 block">Compounded Quarterly</span>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="pord-rate-input" className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Interest Rate (% p.a.)
+                </label>
+                {annualRate !== PORD_ANNUAL_RATE && (
+                  <button
+                    type="button"
+                    onClick={() => setAnnualRate(PORD_ANNUAL_RATE)}
+                    className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                  >
+                    Reset 6.7% (2026)
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="pord-rate-input"
+                  type="number"
+                  min={1}
+                  max={15}
+                  step={0.1}
+                  value={annualRate}
+                  onChange={(e) => handleRateChange(e.target.value)}
+                  className="w-24 px-2.5 py-1 text-base font-extrabold text-emerald-700 tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-600"
+                />
+                <span className="text-[11px] text-slate-500">
+                  Compounded Quarterly · Official 2026: <strong>6.7%</strong>
+                </span>
+              </div>
             </div>
           </div>
         </div>

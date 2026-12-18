@@ -13,6 +13,7 @@ export interface InvestmentHighCtrOverride {
   description: string;
   quickAnswerTitle: string;
   quickAnswerText: string;
+  officialLinks?: Array<{ label: string; url: string }>;
   comparisonTable?: ComparisonTableData;
   faqs: EnrichedFaq[];
 }
@@ -28,13 +29,17 @@ export interface QuestionHighCtrOverride {
 
 const INVESTMENT_OVERRIDES: Record<string, InvestmentHighCtrOverride> = {
   'post-office-recurring-deposit': {
-    seoTitle: 'Post Office Recurring Deposit (PORD) Interest Rate 2026 (6.7% p.a.) & Maturity Calculator',
-    h1: 'Post Office Recurring Deposit (PORD) Interest Rate 2026 (6.7% p.a.) & Maturity Calculator',
+    seoTitle: 'Post Office RD (PORD) Interest Rate 2026, Maturity Calculator & Rules (6.7% p.a.)',
+    h1: 'Post Office RD (PORD) Interest Rate 2026, Maturity Calculator & Rules (6.7% p.a.)',
     description:
-      'Calculate 2026 Post Office RD (PORD) maturity value at 6.7% p.a. compounded quarterly (₹100 to ₹5,00,000/month), 5-year tenure, loan up to 50%, and premature closure rules.',
+      'Post Office RD (PORD) Interest Rate 2026 is 6.7% p.a. compounded quarterly. Use our interactive maturity calculator (₹100–₹5,00,000/month), check 5-year tenure, 50% loan & premature closure rules.',
     quickAnswerTitle: '2026 Post Office RD (PORD) Official Interest Rate & Maturity Summary',
     quickAnswerText:
       'The Ministry of Finance notifies 6.7% p.a. (compounded quarterly) for the 5-Year Post Office Recurring Deposit (PORD) in 2026. Depositing ₹5,000 every month for 60 months builds ₹3,56,830 at maturity (₹3,00,000 principal + ₹56,830 interest), with a 50% loan facility after 12 deposits and premature closure permitted after 3 years.',
+    officialLinks: [
+      { label: 'India Post PORD Rules (indiapost.gov.in)', url: 'https://www.indiapost.gov.in/Financial/Pages/Content/Post-Office-Saving-Schemes.aspx' },
+      { label: 'National Savings Institute (nsiindia.gov.in)', url: 'https://www.nsiindia.gov.in/' },
+    ],
     comparisonTable: {
       heading: 'Post Office RD (PORD) 5-Year Maturity Reference Table (6.7% p.a. Quarterly Compounded)',
       headers: ['Monthly Deposit', 'Total Invested (60 Months)', 'Quarterly Compounded Interest (6.7%)', '5-Year Maturity Value'],
@@ -70,13 +75,17 @@ const INVESTMENT_OVERRIDES: Record<string, InvestmentHighCtrOverride> = {
     ],
   },
   'nabard-capital-gains-regular-bonds': {
-    seoTitle: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026): Interest Rate, Lock-in & How to Apply',
-    h1: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026): Interest Rate, Lock-in & How to Apply',
+    seoTitle: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026): ₹50L Limit, Eligibility & Official Links',
+    h1: 'NABARD 54EC Capital Gains Tax Exemption Bonds (2026): Interest Rate, Eligibility & How to Apply',
     description:
-      'NABARD 54EC Capital Gains Tax Exemption Bonds & AAA Rural Infrastructure Bonds (2026): Check ₹50 Lakh Section 54EC LTCG exemption cap, 5-year lock-in, 5.25% vs 7.35%–7.90% yields & how to apply.',
-    quickAnswerTitle: 'NABARD 54EC & Regular AAA Bonds Quick Guide (2026)',
+      'NABARD 54EC Capital Gains & Regular AAA Bonds (2026): ₹10,000 min to ₹50 Lakh/FY Section 54EC LTCG limit, eligibility for Individuals/HUFs/Companies, 5.25% vs 7.35%–7.90% yields & official .gov.in links.',
+    quickAnswerTitle: 'NABARD 54EC & Regular AAA Bonds — 2026 Limits, Eligibility & Official Links',
     quickAnswerText:
-      'NABARD is a 100% Government of India owned AAA-rated institution. Under Section 54EC of the Income Tax Act, property sellers can exempt up to ₹50 Lakh of Long-Term Capital Gains per FY by investing within 6 months in notified 5-year non-transferable 54EC bonds (5.25% p.a., alongside REC/PFC/IRFC), while NABARD Regular Infrastructure Bonds yield 7.35%–7.90% p.a. with exchange liquidity.',
+      'NABARD is a 100% Government of India owned AAA-rated institution. Under Section 54EC of the Income Tax Act, eligible Resident/NRI Individuals, HUFs, Firms, Trusts, and Companies selling land or building can exempt ₹10,000 up to ₹50 Lakh per FY within 6 months via 5-year lock-in 54EC bonds (5.25% p.a., alongside REC/PFC/IRFC), while NABARD Regular AAA Bonds yield 7.35%–7.90% p.a. without upper cap.',
+    officialLinks: [
+      { label: 'Income Tax India Sec 54EC (incometax.gov.in)', url: 'https://www.incometax.gov.in/' },
+      { label: 'NABARD Official Portal (nabard.org)', url: 'https://www.nabard.org/' },
+    ],
     comparisonTable: {
       heading: 'NABARD Section 54EC Tax-Exemption Bonds vs. NABARD Regular AAA Bonds (2026)',
       headers: ['Feature / Parameter', 'NABARD / Notified 54EC Capital Gains Bonds', 'NABARD Regular AAA Infrastructure Bonds', 'Other Active 54EC Issuers (REC / PFC / IRFC)'],
@@ -197,12 +206,12 @@ const INVESTMENT_OVERRIDES: Record<string, InvestmentHighCtrOverride> = {
 
 const QUESTION_OVERRIDES: Record<string, QuestionHighCtrOverride> = {
   'q-tnd-007': {
-    seoTitle: 'What Is the Maximum Price Limit for Direct Purchase on GeM Portal? (2026 GFR Rule 149)',
-    h1: 'What Is the Maximum Price Limit for Direct Purchase on GeM Portal? (2026 GFR Rule 149)',
+    seoTitle: 'GeM Direct Purchase Limit 2026: ₹50,000 Max Without Quote & ₹10L L1 Rule (GFR Rule 149)',
+    h1: 'What Is the Maximum Price Limit for Direct Purchase on GeM Portal? (₹50,000 Ceiling — 2026 GFR Rule 149)',
     description:
-      'GeM Direct Purchase limit 2026 under GFR Rule 149: Up to ₹50,000 without quotation, ₹50,001 to ₹10,00,000 via L1 comparison across 3+ OEMs, plus Auto-CRAC 10-day payment mandate.',
+      'Exact 2026 GeM Direct Purchase limit under GFR Rule 149: Up to ₹50,000 without quotation, ₹50,001 to ₹10,00,000 via L1 comparison across 3 OEMs, plus e-Bid above ₹10 Lakh & 10-day CRAC payment SLA.',
     directAnswer:
-      'Under General Financial Rules (GFR 2017) Rule 149 and updated GeM Procurement Guidelines, government buyers can make a Direct Purchase without comparative quotes up to ₹50,000. For orders from ₹50,001 up to ₹10,00,000, buyers must run an online L1 comparison across at least three distinct OEMs/manufacturers; purchases exceeding ₹10,00,000 strictly require an online GeM Bid or Reverse Auction (RA). Once goods are delivered, buyers must generate CRAC and release payment within 10 calendar days.',
+      'Government buyers on GeM can make a Direct Purchase without comparative quotes up to ₹50,000 under GFR Rule 149 (2026). Orders from ₹50,001 to ₹10,00,000 require L1 comparison across at least 3 distinct OEMs, while procurements above ₹10,00,000 mandate e-Bidding or Reverse Auction with CRAC and payment within 10 days.',
     comparisonTable: {
       heading: 'GeM Portal Procurement Ceilings & Payment SLA Comparison (2026 GFR Rule 149)',
       headers: ['Procurement Mode on GeM', '2026 Value Limit (INR)', 'Mandatory Buyer Process', 'CRAC & Seller Payment SLA'],
@@ -262,12 +271,16 @@ const QUESTION_OVERRIDES: Record<string, QuestionHighCtrOverride> = {
   'q-gi-023': {
     seoTitle: 'Can an SCSS Account Be Opened Jointly With a Spouse? Individual vs ₹60L Limit [2026 Official Rule]',
     h1: 'Can an SCSS Account Be Opened Jointly With a Spouse and What Are the Individual vs Combined Deposit Limits? [2026 Official Rule]',
+    description:
+      '2026 Senior Citizens Savings Scheme (SCSS) joint account rules: Joint account allowed only with spouse (₹30L cap per account), or ₹60 Lakh combined across two separate accounts at 8.2% p.a.',
     directAnswer:
       'Yes — an SCSS account can be opened jointly ONLY with a spouse (joint accounts with children or other relatives are prohibited). A single joint account is capped at ₹30 Lakh (legally owned by the first holder), whereas if both spouses independently meet the age rule (60+, or 55+ retirees), they can open two separate individual accounts for a combined ₹60 Lakh deposit.',
   },
   'q-os-010': {
     seoTitle: 'Why Do Authentic Indian Government Websites Strictly End With .gov.in or .nic.in? [2026 Official Rule]',
     h1: 'Why Do Authentic Indian Government Websites Strictly End With .gov.in or .nic.in Domain Extensions and How to Detect Imposters? [2026 Official Rule]',
+    description:
+      'GIGW 3.0 & NIC Domain Registrar rules (2026): Why authentic Indian Government portals strictly use .gov.in or .nic.in domains and how to spot fraudulent .com/.org/.in lookalike scheme sites.',
     directAnswer:
       'Under GIGW 3.0 and NIC Domain Registrar policy, .gov.in and .nic.in domains are legally restricted and allocated solely to verified Indian Ministries, State Departments, District Portals, and PSUs. Private individuals cannot buy these extensions — any site soliciting Sarkari Yojana forms or processing fees on .com, .org, .in, or .online lookalikes is an imposter.',
   },

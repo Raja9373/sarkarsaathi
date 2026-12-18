@@ -303,16 +303,18 @@ export default function App() {
         if (item) {
           const canonicalPath = `/investment-schemes/${selectedSlug}`;
           const ogImage = getHubOgImage(canonicalPath);
+          const seoTitle = item.seoTitle || `${item.title} - Government Savings Scheme, Rates & Calculator | SarkarSaathi`;
+          const seoDesc = item.seoDescription || (item.description 
+            ? `${item.title}: ${item.description.slice(0, 130)}...`
+            : `Complete guide for ${item.title}: interest rates, tenure, maturity calculations, tax benefits under Section 80C, and official post office application rules.`);
           updateSEO({
-            title: `${item.title} - Government Savings Scheme, Rates & Calculator | SarkarSaathi`,
-            description: item.description 
-              ? `${item.title}: ${item.description.slice(0, 130)}...`
-              : `Complete guide for ${item.title}: interest rates, tenure, maturity calculations, tax benefits under Section 80C, and official post office application rules.`,
+            title: seoTitle,
+            description: seoDesc,
             canonicalPath,
             keywords: `${item.title}, small savings scheme, ppf, sukanya samriddhi, post office scheme, government savings india`,
             openGraph: {
-              title: `${item.title} - Government Savings Scheme & Rates`,
-              description: item.description || `Check interest rates, tenure, maturity calculations, and official application process on SarkarSaathi.`,
+              title: seoTitle,
+              description: seoDesc,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'article',
               image: ogImage,

@@ -1305,8 +1305,17 @@ function runPrerender(): void {
       `${inv.title}: Check current interest rate (${returnVal}), sovereign backing (${inv.authority || 'Government of India'}), Section 54EC / 80C tax exemption, lock-in period (${lockVal}), and application steps.`;
 
     const faqsHtml = renderEnrichedFaqsHtml('Frequently Asked Questions (Regulatory & Tax Rules)', effectiveFaqs);
+    const quickAnswerLinksHtml =
+      ctrOverride?.officialLinks && ctrOverride.officialLinks.length > 0
+        ? `<div class="flex flex-wrap gap-2 pt-1">${ctrOverride.officialLinks
+            .map(
+              (lnk) =>
+                `<a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-3 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-bold text-emerald-900 underline">${escapeHtml(lnk.label)} ↗</a>`
+            )
+            .join('')}</div>`
+        : '';
     const quickAnswerHtml = ctrOverride
-      ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 space-y-1.5"><h2 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">${escapeHtml(ctrOverride.quickAnswerTitle)}</h2><p class="text-sm sm:text-base text-gray-900 font-medium leading-relaxed">${escapeHtml(ctrOverride.quickAnswerText)}</p></section>`
+      ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 space-y-2"><h2 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">${escapeHtml(ctrOverride.quickAnswerTitle)}</h2><p class="text-sm sm:text-base text-gray-900 font-medium leading-relaxed">${escapeHtml(ctrOverride.quickAnswerText)}</p>${quickAnswerLinksHtml}</section>`
       : '';
     const pordCalculatorGuideHtml =
       slug === 'post-office-recurring-deposit'
@@ -1494,11 +1503,27 @@ function runPrerender(): void {
         url: enrichment.nodalAgency.officialPortalUrl,
       },
     };
+    const scAny = sc as any;
+    const scTitle = scAny.seoTitle || `${sc.title} (2026) — Interest Rate, Rules, Calculator & Benefits | SarkarSaathi`;
+    const scH1 = scAny.seoH1 || `${sc.title} (2026 Rules & Guidelines)`;
+    const scDescription =
+      scAny.seoDescription ||
+      `${sc.title} (${sc.authority || 'Ministry of Finance'}): Complete guide to 2026 interest rates, eligibility criteria, tax exemptions, and step-by-step application rules.`;
+    const scQuickLinksHtml =
+      Array.isArray(scAny.officialLinks) && scAny.officialLinks.length > 0
+        ? `<div class="flex flex-wrap gap-2 pt-2">${scAny.officialLinks
+            .map(
+              (lnk: { label: string; url: string }) =>
+                `<a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-3 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-bold text-emerald-900 underline">${escapeHtml(lnk.label)} ↗</a>`
+            )
+            .join('')}</div>`
+        : '';
+
     const schemeArticleSchema = {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: `${sc.title} (2026) — Official Eligibility, Incentives & Application Guide`,
-      description: sc.description || `${sc.title} administered by ${enrichment.nodalAgency.agencyName}.`,
+      headline: scTitle,
+      description: scDescription,
       mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
       author: { '@type': 'Organization', name: 'SarkarSaathi Editorial Desk', url: PRODUCTION_DOMAIN },
       publisher: { '@type': 'Organization', name: 'SarkarSaathi', url: PRODUCTION_DOMAIN },
@@ -1513,8 +1538,8 @@ function runPrerender(): void {
 
     writeRouteHtml(templateHtml, {
       routePath,
-      title: `${sc.title} (2026) — Interest Rate, Rules, Calculator & Benefits | SarkarSaathi`,
-      description: `${sc.title} (${sc.authority || 'Ministry of Finance'}): Complete guide to 2026 interest rates, eligibility criteria, tax exemptions, and step-by-step application rules.`,
+      title: scTitle,
+      description: scDescription,
       ogType: 'article',
       breadcrumbs: [
         { name: 'Home', path: '/' },
@@ -1525,8 +1550,18 @@ function runPrerender(): void {
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Government Investment &amp; Savings Scheme · ${escapeHtml(sc.authority || 'Ministry of Finance')}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(sc.title)} (2026 Rules &amp; Guidelines)</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(scH1)}</h1>
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(sc.description || '')}</p>
+
+          ${
+            scAny.quickAnswerText || scQuickLinksHtml
+              ? `<div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-sm text-emerald-950 space-y-1.5">
+                  <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-900">2026 Grant Limits, Eligibility &amp; Official Portal Links</h2>
+                  ${scAny.quickAnswerText ? `<p class="font-medium leading-relaxed">${escapeHtml(scAny.quickAnswerText)}</p>` : ''}
+                  ${scQuickLinksHtml}
+                </div>`
+              : ''
+          }
 
           ${sc.financialParameters ? `
           <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-sm text-emerald-950">
@@ -1643,10 +1678,45 @@ function runPrerender(): void {
           <div class="text-xs font-semibold text-blue-700">${escapeHtml(q.category)} · ${escapeHtml(q.subcategory)} · Source: ${escapeHtml(q.source_publisher)} · <a href="/about" class="underline">Verified by SarkarSaathi Editorial Desk</a></div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(pageH1)}</h1>
           <section class="bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-1">
-            <h2 class="text-xs font-extrabold text-blue-900 uppercase tracking-wider">Direct Answer (2026 Official Rule)</h2>
+            <h2 class="text-xs font-extrabold text-blue-900 uppercase tracking-wider">Quick Answer Box — 2026 Official Rule</h2>
             <p class="text-gray-900 font-semibold leading-relaxed">${escapeHtml(directAnswer)}</p>
           </section>
           ${qComparisonTableHtml}
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <section class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
+              <h2 class="font-extrabold uppercase tracking-wider text-slate-800">Official Rule Citations (${escapeHtml(q.source_publisher)})</h2>
+              <p class="font-semibold text-slate-900">${escapeHtml(q.source_title)}</p>
+              ${
+                q.supporting_claims && q.supporting_claims.length > 0
+                  ? `<ul class="space-y-1 text-slate-700">${q.supporting_claims
+                      .slice(0, 2)
+                      .map((c) => `<li><strong>${escapeHtml(c.citation_source)}:</strong> ${escapeHtml(c.claim)}</li>`)
+                      .join('')}</ul>`
+                  : ''
+              }
+              <div class="flex flex-wrap gap-2 pt-1">${(q.official_source_urls || [])
+                .slice(0, 2)
+                .map(
+                  (u) =>
+                    `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-blue-700">${escapeHtml(
+                      u.replace('https://', '').split('/')[0]
+                    )} ↗</a>`
+                )
+                .join('')}</div>
+            </section>
+            <section class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
+              <h2 class="font-extrabold uppercase tracking-wider text-slate-800">3 Related Verified Q&amp;As</h2>
+              <ul class="space-y-1.5">${siblingQuestions
+                .slice(0, 3)
+                .map(
+                  (sq) =>
+                    `<li><a href="/questions/${escapeHtml(sq.slug)}" class="font-bold text-blue-800 underline">${escapeHtml(
+                      sq.canonical_question
+                    )} →</a></li>`
+                )
+                .join('')}</ul>
+            </section>
+          </div>
           <div class="text-gray-700 leading-relaxed">${escapeHtml(q.detailed_answer)}</div>
           ${visibleFaqsHtml}
           ${
@@ -2035,6 +2105,27 @@ function runPrerender(): void {
             <div><dt class="font-bold text-gray-600">Jurisdiction Coverage:</dt><dd>${escapeHtml(stateName || 'All India (Central)')}</dd></div>
             <div class="sm:col-span-2"><dt class="font-bold text-gray-600">Authenticated Official Government Domain:</dt><dd><a href="${escapeHtml(portalHref)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(portalHref)}</a></dd></div>
           </dl>
+          ${
+            srcAny.limits2026 || srcAny.eligibility || (Array.isArray(srcAny.officialLinks) && srcAny.officialLinks.length > 0)
+              ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 text-sm text-emerald-950 space-y-2">
+                  <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-900">2026 Official Limits, Eligibility &amp; Verified Links</h2>
+                  ${srcAny.limits2026 ? `<p class="font-semibold">${escapeHtml(srcAny.limits2026)}</p>` : ''}
+                  ${srcAny.eligibility ? `<p><strong>Eligibility:</strong> ${escapeHtml(srcAny.eligibility)}</p>` : ''}
+                  ${
+                    Array.isArray(srcAny.officialLinks) && srcAny.officialLinks.length > 0
+                      ? `<div class="flex flex-wrap gap-2 pt-1">${srcAny.officialLinks
+                          .map(
+                            (lnk: { label: string; url: string }) =>
+                              `<a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-3 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-bold text-emerald-900 underline">${escapeHtml(
+                                lnk.label
+                              )} ↗</a>`
+                          )
+                          .join('')}</div>`
+                      : ''
+                  }
+                </section>`
+              : ''
+          }
           ${srcAny.services && srcAny.services.length > 0 ? renderListSection('Verified Digital Citizen & Enterprise Services Available', srcAny.services, false) : ''}
           ${loginStepsHtml}
           <section class="p-4 bg-amber-50 rounded-xl border border-amber-200 text-sm text-amber-950 space-y-2">

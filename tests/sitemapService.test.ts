@@ -72,12 +72,14 @@ describe('Dynamic Sitemap Generator Service & Utility', () => {
       bundle.counts.questions;
     assert.equal(sumCounts, bundle.totalUrls, 'Sum of child sitemap counts must equal totalUrls');
 
-    // Flagship SDLs preserved
+    // Flagship SDLs, West Bengal portal, and C2S Programme preserved
     assert.ok(bundle.consolidatedXml.includes('/investments/tamil-nadu-state-development-loan'));
     assert.ok(bundle.consolidatedXml.includes('/investments/karnataka-state-development-loan'));
+    assert.ok(bundle.consolidatedXml.includes('/official-sources/west-bengal-portal'));
+    assert.ok(bundle.consolidatedXml.includes('/investment-schemes/c2s-programme'));
 
-    // Duplicate & state-portal stubs pruned from sitemaps
+    // Duplicate & generic state-portal stubs pruned from sitemaps
     assert.equal(bundle.consolidatedXml.includes('/investments/54ec-capital-gains-bonds'), false);
-    assert.equal(bundle.consolidatedXml.includes('/official-sources/west-bengal-portal'), false);
+    assert.equal(bundle.consolidatedXml.includes('/official-sources/bihar-portal'), false);
   });
 });

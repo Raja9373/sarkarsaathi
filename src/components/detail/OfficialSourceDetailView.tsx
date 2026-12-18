@@ -164,6 +164,15 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
                   text: f.answer
                 }
               }))
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: PRODUCTION_DOMAIN },
+                { '@type': 'ListItem', position: 2, name: 'Official Sources', item: `${PRODUCTION_DOMAIN}/official-sources` },
+                { '@type': 'ListItem', position: 3, name: item.seoH1 || item.name, item: `${PRODUCTION_DOMAIN}/official-sources/${slug}` }
+              ]
             }
           ])
         }}
@@ -238,6 +247,41 @@ export function OfficialSourceDetailView({ item, onNavigate, onBack }: OfficialS
             <ExternalLink className="w-4 h-4" />
           </a>
         </div>
+
+        {(item.limits2026 || item.eligibility || (item.officialLinks && item.officialLinks.length > 0)) && (
+          <div className="p-4 sm:p-5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2.5 text-xs sm:text-sm">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>2026 Official Limits, Eligibility &amp; Verified Links</span>
+            </h2>
+            {item.limits2026 && (
+              <p className="text-slate-900 font-semibold leading-relaxed">
+                <strong className="text-emerald-950">2026 Key Limits:</strong> {item.limits2026}
+              </p>
+            )}
+            {item.eligibility && (
+              <p className="text-slate-800 leading-relaxed">
+                <strong className="text-slate-950">Eligibility:</strong> {item.eligibility}
+              </p>
+            )}
+            {item.officialLinks && item.officialLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {item.officialLinks.map((lnk) => (
+                  <a
+                    key={lnk.url}
+                    href={lnk.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-300 hover:border-emerald-500 rounded-lg text-xs font-bold text-emerald-900 transition"
+                  >
+                    <span>{lnk.label}</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Services and Verification Grid */}

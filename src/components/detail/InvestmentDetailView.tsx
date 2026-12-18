@@ -161,7 +161,7 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
         </div>
 
         {ctrOverride && (
-          <div className="p-4 sm:p-5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
+          <div className="p-4 sm:p-5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2.5">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>{ctrOverride.quickAnswerTitle}</span>
@@ -169,6 +169,22 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
             <p className="text-sm text-slate-800 font-medium leading-relaxed">
               {ctrOverride.quickAnswerText}
             </p>
+            {ctrOverride.officialLinks && ctrOverride.officialLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {ctrOverride.officialLinks.map((lnk) => (
+                  <a
+                    key={lnk.url}
+                    href={lnk.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-300 hover:border-emerald-500 rounded-lg text-xs font-bold text-emerald-900 transition"
+                  >
+                    <span>{lnk.label}</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

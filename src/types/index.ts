@@ -61,6 +61,11 @@ export interface InvestmentScheme extends BaseEntity {
   notifications?: string[];
   howToUnderstand?: string;
   faqs?: Array<{ question: string; answer: string }>;
+  seoTitle?: string;
+  seoH1?: string;
+  seoDescription?: string;
+  quickAnswerText?: string;
+  officialLinks?: Array<{ label: string; url: string }>;
 }
 
 export interface Opportunity extends BaseEntity {

@@ -13,6 +13,9 @@ export interface OfficialSource {
   type: 'CENTRAL' | 'STATE' | 'UT';
   state?: string;
   services?: string[];
+  eligibility?: string;
+  limits2026?: string;
+  officialLinks?: Array<{ label: string; url: string }>;
   loginSteps?: Array<{ step: string; detail: string }>;
   faqs?: Array<{ question: string; answer: string }>;
   keyContacts?: string;
@@ -193,14 +196,57 @@ export const centralOfficialSources: OfficialSource[] = [
   },
   {
     name: 'DBT Bharat (Direct Benefit Transfer)',
+    slug: 'dbt-bharat-direct-benefit-transfer',
+    aliasSlugs: ['dbt-bharat', 'dbtbharat'],
+    seoTitle: 'DBT Bharat Portal (dbtbharat.gov.in) 2026: Aadhaar Seeding, Beneficiary Status & Direct Links',
+    seoH1: 'DBT Bharat Portal (dbtbharat.gov.in) 2026: Aadhaar Payment Bridge, Eligibility & Scheme Links',
+    seoDescription:
+      'Official DBT Bharat Portal (dbtbharat.gov.in) 2026 guide: Check Aadhaar NPCI mapper seeding, Direct Benefit Transfer scheme payouts (PM-KISAN, NSP, PAHAL), eligibility & .gov.in status links.',
     category: 'SUBSIDIES & BENEFITS',
-    description: 'Aadhaar-enabled Direct Benefit Transfer portal tracking welfare disbursement, subsidy transfers, and beneficiary registry.',
-    authority: 'Cabinet Secretariat, Government of India',
+    description:
+      'Official Government of India Aadhaar-enabled Direct Benefit Transfer portal tracking ₹40+ Lakh Crore cumulative welfare transfers across 300+ Central schemes, bank NPCI seeding status, and state DBT analytics.',
+    authority: 'DBT Mission, Cabinet Secretariat, Government of India',
     officialUrl: 'https://dbtbharat.gov.in/',
     sourceType: 'Benefits Portal',
     type: 'CENTRAL',
-    services: ['Direct benefit transfer tracking', 'Scheme expenditure reports', 'State-wise disbursement analytics'],
-    lastVerified: '2026-03-01'
+    eligibility: 'Indian citizens enrolled in notified Central/State DBT schemes (PM-KISAN, MGNREGA, NSP, PAHAL, LPG, State Pensions) with an Aadhaar-seeded active bank account mapped on NPCI.',
+    limits2026: '310+ Central Schemes across 50+ Ministries; zero intermediary deductions; Aadhaar Payment Bridge (APB) instant bank credit.',
+    officialLinks: [
+      { label: 'DBT Bharat Official Portal (dbtbharat.gov.in)', url: 'https://dbtbharat.gov.in/' },
+      { label: 'PFMS DBT Payment Tracker (pfms.nic.in)', url: 'https://pfms.nic.in/' },
+      { label: 'UIDAI Bank Seeding Check (myaadhaar.uidai.gov.in)', url: 'https://myaadhaar.uidai.gov.in/' },
+    ],
+    services: [
+      'Aadhaar Payment Bridge (APB) & NPCI Mapper Bank Seeding Verification',
+      'Scheme-Wise & Ministry-Wise DBT Fund Transfer Dashboards (310+ Central Schemes)',
+      'PFMS Know Your Payment & Beneficiary Bank Credit Reconciliation',
+      'State & UT DBT Portal Directory & Grievance Redressal'
+    ],
+    loginSteps: [
+      { step: 'Step 1: Verify Authentic dbtbharat.gov.in Domain', detail: 'Open https://dbtbharat.gov.in/ directly to view Central Scheme guidelines, state DBT portals, and official Aadhaar-seeding citizen corner documents.' },
+      { step: 'Step 2: Check Aadhaar Bank Mapper Status', detail: 'Visit Citizen Corner -> Documents or https://myaadhaar.uidai.gov.in/ ("Bank Seeding Status") to confirm your primary savings account is Active on the NPCI Aadhaar Mapper.' },
+      { step: 'Step 3: Track Actual DBT Installment on PFMS', detail: 'Open https://pfms.nic.in/ ("Track DBT Details" / "Know Your Payment"), enter your bank name and account number/application ID, and verify OTP.' },
+      { step: 'Step 4: Resolve Failed / Pending Transfers', detail: 'If NPCI status shows Inactive, submit the Aadhaar Seeding Consent Form at your bank branch or enable DBT consent in net-banking.' }
+    ],
+    faqs: [
+      {
+        question: 'How do I check my DBT payment and Aadhaar bank seeding status in 2026?',
+        answer: 'Check NPCI Aadhaar seeding via myaadhaar.uidai.gov.in ("Bank Seeding Status") and track scheme-wise DBT credit entries directly on pfms.nic.in ("Track DBT Details") or dbtbharat.gov.in.'
+      },
+      {
+        question: 'Who is eligible to receive Direct Benefit Transfer subsidies through DBT Bharat?',
+        answer: 'Any eligible beneficiary approved under notified Central or State DBT schemes (such as PM-KISAN, National Scholarship Portal, Ujjwala, MGNREGA, or state pension schemes) whose active bank account is linked and seeded with Aadhaar on the NPCI mapper.'
+      },
+      {
+        question: 'Why does a DBT subsidy fail even when Aadhaar is linked to a bank account?',
+        answer: 'Simple Aadhaar KYC linking is different from NPCI DBT mapper seeding. If multiple accounts exist, DBT always routes to the most recently seeded NPCI account—or fails if Aadhaar seeding is inactive at the branch.'
+      },
+      {
+        question: 'Does dbtbharat.gov.in charge any fee for beneficiary verification?',
+        answer: 'No. DBT Bharat, PFMS, and UIDAI Aadhaar seeding verification are 100% free Government of India services. Never share OTPs or pay third-party agents to unlock DBT subsidies.'
+      }
+    ],
+    lastVerified: '2026-12-18'
   },
   {
     name: 'Open Government Data (Data.gov.in)',
@@ -237,14 +283,58 @@ export const centralOfficialSources: OfficialSource[] = [
   },
   {
     name: 'Government e-Marketplace (GeM)',
+    slug: 'government-e-marketplace-gem',
+    aliasSlugs: ['gem', 'gem-gov-in', 'gem-portal'],
+    seoTitle: 'GeM Portal (gem.gov.in) 2026: Registration, Direct Purchase ₹50,000 & L1 ₹10L Limit',
+    seoH1: 'Government e-Marketplace (GeM — gem.gov.in) 2026: Eligibility, Procurement Limits & Direct Links',
+    seoDescription:
+      'Official GeM Portal (gem.gov.in) 2026 guide: Check ₹50,000 Direct Purchase ceiling, ₹10,00,000 L1 limit (GFR Rule 149), MSE/Startup seller eligibility, zero-fee registration & direct .gov.in links.',
     category: 'PROCUREMENT & TENDERS',
-    description: 'End-to-end online marketplace facilitating procurement of common use goods and services required by various government departments and PSUs.',
-    authority: 'Ministry of Commerce and Industry',
+    description:
+      'National public procurement portal (gem.gov.in) mandatory for Central Ministries, States, and PSUs under GFR Rule 149, enabling transparent Direct Purchase (up to ₹50,000), L1 comparison (up to ₹10,00,000), and e-Bid/Reverse Auctions with 10-day CRAC payouts.',
+    authority: 'GeM SPV, Ministry of Commerce and Industry, Government of India',
     officialUrl: 'https://gem.gov.in/',
     sourceType: 'Procurement Portal',
     type: 'CENTRAL',
-    services: ['Vendor registration', 'Public procurement bidding', 'MSME preferential buying program'],
-    lastVerified: '2026-03-01'
+    eligibility: 'Indian Manufacturers (OEMs), Authorized Resellers, Service Providers, Udyam-registered MSEs (25% mandatory procurement share + EMD exemption), DPIIT Startups, and SHGs/Cooperatives with valid PAN & GSTIN/ITR.',
+    limits2026: 'Direct Purchase: up to ₹50,000 (no quotes) | L1 Comparison (3+ OEMs): ₹50,001 to ₹10,00,000 | Mandatory e-Bid / Reverse Auction: above ₹10,00,000 | Caution Money: Zero-EMD MSE benefits & 10-day CRAC payment SLA.',
+    officialLinks: [
+      { label: 'GeM Official Portal (gem.gov.in)', url: 'https://gem.gov.in/' },
+      { label: 'GeM Seller Registration (mkp.gem.gov.in)', url: 'https://mkp.gem.gov.in/registration/signup#!/seller' },
+      { label: 'GeM Active Bids & Tenders (bidplus.gem.gov.in)', url: 'https://bidplus.gem.gov.in/' },
+    ],
+    services: [
+      'Free Seller & Service Provider Registration (PAN, Aadhaar, Udyam & GSTIN)',
+      'Direct Purchase (Up to ₹50,000) & L1 Comparison (₹50,001–₹10,00,000) Catalogue Sales',
+      'GeM BidPlus Two-Packet e-Bidding, BOQ & Reverse Auction (RA) Participation',
+      '100% Online Consignee Receipt (CRAC) & 10-Day Payment Guarantee + GeM Sahay',
+      'MSE 25% Preference, Make in India Class-I/II Local Content & Startup Turnover Waivers'
+    ],
+    loginSteps: [
+      { step: 'Step 1: Verify gem.gov.in & Choose Seller Sign Up', detail: 'Open https://gem.gov.in/ -> Sign Up -> Seller. Confirm the authentic .gov.in domain before entering PAN or Aadhaar details.' },
+      { step: 'Step 2: Complete PAN, Aadhaar & Business KYC', detail: 'Verify business constitution (Proprietorship, Partnership, LLP, Pvt Ltd, PSU) via MCA CIN/PAN and link authorized signatory Aadhaar/mobile OTP.' },
+      { step: 'Step 3: Link Udyam, Startup DIPP & Bank Account', detail: 'Add your Udyam Registration Number (for MSE EMD waiver & 25% purchase preference), GSTIN, ITR assessment details, and verified current bank account.' },
+      { step: 'Step 4: Publish Catalogue & Bid on bidplus.gem.gov.in', detail: 'Upload OEM/Reseller product or service catalogues with Class-I/II Make in India declaration and track live bids on https://bidplus.gem.gov.in/.' }
+    ],
+    faqs: [
+      {
+        question: 'What are the 2026 Direct Purchase and L1 price limits on the GeM portal?',
+        answer: 'Under GFR Rule 149, government buyers on gem.gov.in can execute Direct Purchase without quotes up to ₹50,000, use L1 comparison across at least 3 distinct OEMs for orders from ₹50,001 to ₹10,00,000, and must issue an e-Bid or Reverse Auction above ₹10,00,000.'
+      },
+      {
+        question: 'Who is eligible to register as a seller on gem.gov.in in 2026?',
+        answer: 'Any Indian Manufacturer (OEM), Authorized Reseller, Service Provider, Udyam-registered MSME, DPIIT-recognized Startup, Women Enterprise, or Cooperative with a valid PAN, Aadhaar-verified signatory, bank account, and GSTIN (where threshold applies) can register for free.'
+      },
+      {
+        question: 'Is there any registration fee or EMD required for MSMEs on GeM?',
+        answer: 'Account creation on gem.gov.in is free. Udyam-registered Micro & Small Enterprises (MSEs) and DPIIT Startups receive 100% Earnest Money Deposit (EMD) exemption in GeM bids, while applicable GeM transaction charges apply only above notified order thresholds.'
+      },
+      {
+        question: 'How fast do sellers receive payment after delivery on GeM?',
+        answer: 'Under GeM terms, consignees must issue CRAC within 10 calendar days of physical delivery (failing which Auto-CRAC triggers) and release payment within 10 calendar days of CRAC generation, with 1% monthly penal interest on delayed settlements.'
+      }
+    ],
+    lastVerified: '2026-12-18'
   },
   {
     name: 'Central Public Procurement Portal (eProcure)',
@@ -386,7 +476,63 @@ export const stateOfficialSources: OfficialSource[] = [
   { name: 'Tripura Portal', category: 'STATE GOVERNMENTS', description: 'Official State Government portal for Tripura rubber & bamboo industry incentives, agriculture, and public welfare.', authority: 'Government of Tripura', officialUrl: 'https://tripura.gov.in/', sourceType: 'State Government', type: 'STATE', state: 'Tripura', services: ['e-District Tripura', 'Jami land records portal', 'Tripura e-Procurement', 'Mukhyamantri Yuba Yogayog Yojana'], lastVerified: '2026-03-01' },
   { name: 'Uttar Pradesh Portal', category: 'STATE GOVERNMENTS', description: 'Official State Government portal for Uttar Pradesh MSME clusters, expressways, citizen services, and agriculture.', authority: 'Government of Uttar Pradesh', officialUrl: 'https://up.gov.in/', sourceType: 'State Government', type: 'STATE', state: 'Uttar Pradesh', services: ['e-District UP', 'Bhulekh UP land records', 'Nivesh Mitra single window investor desk', 'Jansunwai public grievance system'], lastVerified: '2026-03-01' },
   { name: 'Uttarakhand Portal', category: 'STATE GOVERNMENTS', description: 'Official State Government portal for Uttarakhand tourism development, industrial incentives, and citizen services.', authority: 'Government of Uttarakhand', officialUrl: 'https://uk.gov.in/', sourceType: 'State Government', type: 'STATE', state: 'Uttarakhand', services: ['Apuni Sarkar citizen portal', 'Bhulekh Uttarakhand land registry', 'Single Window Investor Portal', 'Uttarakhand Tenders'], lastVerified: '2026-03-01' },
-  { name: 'West Bengal Portal', category: 'STATE GOVERNMENTS', description: 'Official State Government portal for West Bengal social welfare schemes, MSME incentives, and digital services.', authority: 'Government of West Bengal', officialUrl: 'https://wb.gov.in/', sourceType: 'State Government', type: 'STATE', state: 'West Bengal', services: ['Duare Sarkar citizen outreach', 'Banglarbhumi land records', 'Shilpa Sathi single window clearance', 'Lakshmir Bhandar welfare scheme'], lastVerified: '2026-03-01' },
+  {
+    name: 'West Bengal Portal',
+    slug: 'west-bengal-portal',
+    aliasSlugs: ['wb-gov-in', 'banglar-bhumi', 'west-bengal'],
+    seoTitle: 'West Bengal Official Portal (wb.gov.in) 2026: Schemes, Limits, Eligibility & Direct Links',
+    seoH1: 'West Bengal Official Portal (wb.gov.in) 2026: Citizen Schemes, Eligibility & Direct Links',
+    seoDescription:
+      'Official West Bengal Portal (wb.gov.in) 2026 guide: Lakshmir Bhandar (₹1,000–₹1,200/mo), Swasthya Sathi (₹5L), Student Credit Card (₹10L), Banglashree MSME subsidy, eligibility & direct .gov.in links.',
+    category: 'STATE GOVERNMENTS',
+    description:
+      'Official Government of West Bengal portal (wb.gov.in) connecting residents, students, farmers, and MSMEs to Duare Sarkar welfare schemes, Banglarbhumi land records, Shilpa Sathi single-window industrial clearances, and online state certificates.',
+    authority: 'Government of West Bengal (Department of Information & Cultural Affairs / NIC)',
+    officialUrl: 'https://wb.gov.in/',
+    sourceType: 'State Government',
+    type: 'STATE',
+    state: 'West Bengal',
+    eligibility: 'Permanent residents of West Bengal (for Lakshmir Bhandar age 25–60 women, Swasthya Sathi families, Student Credit Card up to age 40, Krishak Bandhu farmers) and MSME/industrial units registered in West Bengal.',
+    limits2026: 'Lakshmir Bhandar: ₹1,000/mo (Gen) & ₹1,200/mo (SC/ST) | Swasthya Sathi Health Cover: ₹5 Lakh/yr | Student Credit Card: Up to ₹10 Lakh at 4% simple interest | Rupashree: ₹25,000 one-time marriage grant | Banglashree MSME Capital Subsidy: 15%–25% (Zone-wise).',
+    officialLinks: [
+      { label: 'West Bengal State Portal (wb.gov.in)', url: 'https://wb.gov.in/' },
+      { label: 'Banglarbhumi Land Records (banglarbhumi.gov.in)', url: 'https://banglarbhumi.gov.in/' },
+      { label: 'Shilpa Sathi Single Window (silpasathi.wb.gov.in)', url: 'https://silpasathi.wb.gov.in/' },
+      { label: 'Lakshmir Bhandar Status (socialsecurity.wb.gov.in)', url: 'https://socialsecurity.wb.gov.in/' },
+    ],
+    services: [
+      'Lakshmir Bhandar (₹1,000–₹1,200/month Women Basic Income) & Duare Sarkar Camps',
+      'Banglarbhumi (Khatian & Plot Mutation, Record of Rights & Land Tax)',
+      'Shilpa Sathi Single Window Portal (Trade License, Factory NOC & Banglashree Subsidies)',
+      'Swasthya Sathi (₹5 Lakh Cashless Health Cover) & WB Student Credit Card (₹10 Lakh)',
+      'e-District West Bengal (Caste, Income, Domicile & Birth Certificates)'
+    ],
+    loginSteps: [
+      { step: 'Step 1: Verify Authentic wb.gov.in or Sub-Portal Domain', detail: 'Start from https://wb.gov.in/ and navigate to verified sub-portals ending strictly in .wb.gov.in or .gov.in (such as banglarbhumi.gov.in or silpasathi.wb.gov.in).' },
+      { step: 'Step 2: Select Citizen, Student, or Investor Service', detail: 'Choose e-District for certificates, socialsecurity.wb.gov.in for Lakshmir Bhandar tracking, or silpasathi.wb.gov.in for MSME/industry approvals.' },
+      { step: 'Step 3: Authenticate via Mobile OTP / Aadhaar / Swasthya Sathi ID', detail: 'Sign in using your registered mobile number OTP, Aadhaar-linked beneficiary ID, or Shilpa Sathi PAN/Udyam credentials.' },
+      { step: 'Step 4: Track Application Status & Download Certificates', detail: 'Enter your Application/Acknowledgement ID on the respective .wb.gov.in portal to download digitally signed records or track DBT status.' }
+    ],
+    faqs: [
+      {
+        question: 'What is the official Government of West Bengal website and its major citizen portals?',
+        answer: 'The official state gateway is https://wb.gov.in/. Key department portals include banglarbhumi.gov.in (land records), silpasathi.wb.gov.in (single-window business licenses), socialsecurity.wb.gov.in (Lakshmir Bhandar), and edistrict.wb.gov.in (certificates).'
+      },
+      {
+        question: 'What are the 2026 benefit limits and eligibility for Lakshmir Bhandar and Student Credit Card?',
+        answer: 'Under Lakshmir Bhandar, eligible women aged 25–60 enrolled under Swasthya Sathi receive ₹1,200/month (SC/ST) or ₹1,000/month (General). Under the WB Student Credit Card, resident students up to age 40 can borrow up to ₹10 Lakh at 4% simple interest.'
+      },
+      {
+        question: 'How do MSMEs apply for Banglashree incentives and trade licenses in West Bengal?',
+        answer: 'Industrial and MSME units apply online via https://silpasathi.wb.gov.in/ (Shilpa Sathi Single Window), which issues common trade/pollution approvals and processes Banglashree MSME capital, interest, and SGST incentives.'
+      },
+      {
+        question: 'How can I verify Banglarbhumi Khatian/Plot details or Duare Sarkar application status?',
+        answer: 'Visit https://banglarbhumi.gov.in/ ("Citizen Services" -> "Know Your Property") using District, Block, Mouza, and Khatian/Plot number, or verify welfare scheme status via Swasthya Sathi / Aadhaar ID on the official .wb.gov.in portal.'
+      }
+    ],
+    lastVerified: '2026-12-18'
+  },
   { name: 'Andaman & Nicobar Islands Portal', category: 'STATE GOVERNMENTS', description: 'Official UT Government portal for Andaman & Nicobar Islands administration, tourism, and citizen delivery.', authority: 'Government of Andaman & Nicobar Islands', officialUrl: 'https://www.andaman.gov.in/', sourceType: 'State Government', type: 'UT', state: 'Andaman & Nicobar Islands', services: ['e-District Andaman', 'Revenue land services', 'Island tourism permissions', 'UT public procurement'], lastVerified: '2026-03-01' },
   { name: 'Chandigarh Portal', category: 'STATE GOVERNMENTS', description: 'Official UT Government portal for Chandigarh urban development, smart city initiatives, and citizen utilities.', authority: 'Government of Chandigarh', officialUrl: 'https://chd.gov.in/', sourceType: 'State Government', type: 'UT', state: 'Chandigarh', services: ['e-JanSampark citizen centers', 'Estate Office land records', 'Chandigarh Smart City services', 'Online billing and licensing'], lastVerified: '2026-03-01' },
   { name: 'Dadra & Nagar Haveli and Daman & Diu Portal', category: 'STATE GOVERNMENTS', description: 'Official UT Government portal for Dadra & Nagar Haveli and Daman & Diu industrial promotion and governance.', authority: 'Government of Dadra & Nagar Haveli and Daman & Diu', officialUrl: 'https://www.daman.nic.in/', sourceType: 'State Government', type: 'UT', state: 'Dadra & Nagar Haveli and Daman & Diu', services: ['Single Window clearance portal', 'e-District DNH & DD', 'Revenue land registry', 'Tourism and trade licensing'], lastVerified: '2026-03-01' },
