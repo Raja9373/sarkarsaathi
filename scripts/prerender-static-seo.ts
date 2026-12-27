@@ -40,6 +40,8 @@ import {
 import {
   getInvestmentHighCtrOverride,
   getQuestionHighCtrOverride,
+  getNewsHighCtrOverride,
+  getSubsidyHighCtrOverride,
   getOfficialPortalFaqs,
   getQuestionVisibleFaqs,
   ComparisonTableData,
@@ -1193,6 +1195,8 @@ function runPrerender(): void {
     const stateName = sub.state || 'All India';
     const routePath = `/subsidies/${slug}`;
     const subEnrich = getSubsidyEnrichment(sub);
+    const subCtr = getSubsidyHighCtrOverride(slug);
+    const effectiveSubFaqs = subCtr?.faqs && subCtr.faqs.length >= 3 ? subCtr.faqs : subEnrich.faqs;
     const siblingSubsidies = pickCircularSiblings(
       publishedSubsidies,
       subIdx,
@@ -1216,12 +1220,16 @@ function runPrerender(): void {
         meta: `${g.readTimeMinutes} min read`,
       }))
     );
-    const subFaqsHtml = renderEnrichedFaqsHtml(`Frequently Asked Questions — ${sub.title}`, subEnrich.faqs);
-    const subFaqSchema = buildFaqSchema(subEnrich.faqs);
+    const subFaqsHtml = renderEnrichedFaqsHtml(`Frequently Asked Questions — ${sub.title}`, effectiveSubFaqs);
+    const subFaqSchema = buildFaqSchema(effectiveSubFaqs);
     const subSchemas: Array<Record<string, any>> = [
       getGovernmentServiceSchema(sub),
       ...(subFaqSchema ? [subFaqSchema] : []),
     ];
+    const subQuickAnswerHtml = subCtr
+      ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 space-y-2"><h2 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">${escapeHtml(subCtr.quickAnswerTitle)}</h2><p class="text-sm sm:text-base text-gray-900 font-medium leading-relaxed">${escapeHtml(subCtr.quickAnswerText)}</p></section>`
+      : '';
+    const subH1 = subCtr?.h1 || `${sub.title} (2026): Benefit, Eligibility & Online Application`;
 
     const bodyHtml = `
       <article class="bg-white p-6 rounded-xl border border-gray-200 space-y-5">
@@ -1229,7 +1237,8 @@ function runPrerender(): void {
           <span>${escapeHtml(sub.category)} · ${escapeHtml(stateName)} · Verified Scheme</span>
           <span class="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-mono text-emerald-800">Verified: ${escapeHtml(subEnrich.lastVerifiedDate)}</span>
         </div>
-        <h1 class="text-2xl font-bold text-gray-900">${escapeHtml(sub.title)} (2026): Benefit, Eligibility &amp; Online Application</h1>
+        <h1 class="text-2xl font-bold text-gray-900">${escapeHtml(subH1)}</h1>
+        ${subQuickAnswerHtml}
         <p class="text-gray-700 leading-relaxed">${escapeHtml(sub.description || sub.shortDescription || '')}</p>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg text-sm">
           <div><dt class="font-bold text-gray-600">Nodal Ministry / Authority:</dt><dd>${escapeHtml(ministry)}</dd></div>
@@ -1257,8 +1266,8 @@ function runPrerender(): void {
 
     const pageMeta: PageMeta = {
       routePath,
-      title: `${sub.title} (2026) — ${benefit}, Eligibility & Online Apply | SarkarSaathi`,
-      description: `${sub.title} (${ministry}): Get ${benefit}. Check 2026 eligibility rules, required documents, beneficiary status, and official .gov.in online application link.`,
+      title: subCtr?.seoTitle || `${sub.title} (2026) — ${benefit}, Eligibility & Online Apply | SarkarSaathi`,
+      description: subCtr?.description || `${sub.title} (${ministry}): Get ${benefit}. Check 2026 eligibility rules, required documents, beneficiary status, and official .gov.in online application link.`,
       keywords: `${sub.title}, ${sub.title} online apply, ${sub.title} eligibility, ${sub.category} subsidy, ${stateName} sarkari yojana`,
       ogType: 'article',
       breadcrumbs: [
@@ -1872,14 +1881,20 @@ function runPrerender(): void {
     const nAny = n as any;
     const slug = n.slug || n.id;
     const routePath = `/news/${slug}`;
-    const desc = (n.description || nAny.whatHappened || n.title).slice(0, 160);
+    const newsCtr = getNewsHighCtrOverride(slug);
+    const desc = newsCtr?.description || (n.description || nAny.whatHappened || n.title).slice(0, 160);
+    const newsH1 = newsCtr?.h1 || n.title;
+    const newsTitle = newsCtr?.seoTitle || `${n.title} — Official Policy Update | SarkarSaathi`;
+    const newsQuickAnswerHtml = newsCtr
+      ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 space-y-2"><h2 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">${escapeHtml(newsCtr.quickAnswerTitle)}</h2><p class="text-sm sm:text-base text-gray-900 font-medium leading-relaxed">${escapeHtml(newsCtr.quickAnswerText)}</p></section>`
+      : '';
     const newsSchema = {
       '@context': 'https://schema.org',
       '@type': 'NewsArticle',
-      headline: n.title,
+      headline: newsH1,
       description: desc,
       datePublished: nAny.publishedDate || '2026-10-01',
-      dateModified: nAny.sourceVerificationDate || nAny.publishedDate || '2026-11-15',
+      dateModified: nAny.sourceVerificationDate || nAny.publishedDate || '2026-12-27',
       author: {
         '@type': 'Organization',
         name: 'SarkarSaathi Editorial Desk',
@@ -1901,7 +1916,9 @@ function runPrerender(): void {
     const newsSourceHref = nAny.sourceUrl && /^https?:\/\//i.test(String(nAny.sourceUrl)) ? String(nAny.sourceUrl) : 'https://www.india.gov.in/';
 
     const derivedNewsFaqs =
-      Array.isArray(nAny.faqs) && nAny.faqs.length >= 4
+      newsCtr?.faqs && newsCtr.faqs.length >= 3
+        ? newsCtr.faqs
+        : Array.isArray(nAny.faqs) && nAny.faqs.length >= 4
         ? nAny.faqs.slice(0, 4).map((f: any) => ({ question: String(f.question || ''), answer: String(f.answer || '') }))
         : [
             {
@@ -1976,7 +1993,7 @@ function runPrerender(): void {
 
     writeRouteHtml(templateHtml, {
       routePath,
-      title: `${n.title} — Official Policy Update | SarkarSaathi`,
+      title: newsTitle,
       description: desc,
       ogType: 'article',
       breadcrumbs: [
@@ -1988,7 +2005,8 @@ function runPrerender(): void {
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">${escapeHtml(newsCategory)} · ${escapeHtml(newsAuthority)} · Published ${escapeHtml(newsPublished)} · Verified: ${escapeHtml(newsVerified)}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(n.title)}</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(newsH1)}</h1>
+          ${newsQuickAnswerHtml}
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(nAny.content || n.description || '')}</p>
           ${newsSnapshotTable}
           ${nAny.whatHappened ? renderListSection('What Happened & Regulatory Notification', nAny.whatHappened) : ''}
@@ -2164,12 +2182,6 @@ function runPrerender(): void {
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">${escapeHtml(srcAny.category || srcAny.type || 'Official Portal')} · ${escapeHtml(srcAny.sourceType || 'Government Authority')}${srcAny.lastVerified ? ` · Verified ${escapeHtml(srcAny.lastVerified)}` : ''}</div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(portalH1)}</h1>
-          <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(src.description || '')} Citizens, farmers, students, and MSME enterprises ${stateName ? `in ${escapeHtml(stateName)}` : 'across India'} should rely exclusively on this authenticated official portal for online registrations, beneficiary status verification, certificate downloads, and grievance tracking.</p>
-          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm">
-            <div><dt class="font-bold text-gray-600">Statutory / Issuing Authority:</dt><dd class="font-semibold text-gray-900">${escapeHtml(src.authority || 'Government of India')}</dd></div>
-            <div><dt class="font-bold text-gray-600">Jurisdiction Coverage:</dt><dd>${escapeHtml(stateName || 'All India (Central)')}</dd></div>
-            <div class="sm:col-span-2"><dt class="font-bold text-gray-600">Authenticated Official Government Domain:</dt><dd><a href="${escapeHtml(portalHref)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(portalHref)}</a></dd></div>
-          </dl>
           ${
             srcAny.limits2026 || srcAny.eligibility || (Array.isArray(srcAny.officialLinks) && srcAny.officialLinks.length > 0)
               ? `<section class="p-4 sm:p-5 bg-emerald-50 rounded-xl border border-emerald-200 text-sm text-emerald-950 space-y-2">
@@ -2191,6 +2203,12 @@ function runPrerender(): void {
                 </section>`
               : ''
           }
+          <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(src.description || '')} Citizens, farmers, students, and MSME enterprises ${stateName ? `in ${escapeHtml(stateName)}` : 'across India'} should rely exclusively on this authenticated official portal for online registrations, beneficiary status verification, certificate downloads, and grievance tracking.</p>
+          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm">
+            <div><dt class="font-bold text-gray-600">Statutory / Issuing Authority:</dt><dd class="font-semibold text-gray-900">${escapeHtml(src.authority || 'Government of India')}</dd></div>
+            <div><dt class="font-bold text-gray-600">Jurisdiction Coverage:</dt><dd>${escapeHtml(stateName || 'All India (Central)')}</dd></div>
+            <div class="sm:col-span-2"><dt class="font-bold text-gray-600">Authenticated Official Government Domain:</dt><dd><a href="${escapeHtml(portalHref)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(portalHref)}</a></dd></div>
+          </dl>
           ${srcAny.services && srcAny.services.length > 0 ? renderListSection('Verified Digital Citizen & Enterprise Services Available', srcAny.services, false) : ''}
           ${loginStepsHtml}
           <section class="p-4 bg-amber-50 rounded-xl border border-amber-200 text-sm text-amber-950 space-y-2">

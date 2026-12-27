@@ -39,7 +39,7 @@ export const InvestmentDetailView: React.FC<InvestmentDetailViewProps> = ({ item
   const enrichment = useMemo(() => getInvestmentEnrichment(item), [item]);
   const ctrOverride = useMemo(() => getInvestmentHighCtrOverride(item.slug || item.id), [item]);
   const effectiveFaqs = useMemo(
-    () => (ctrOverride?.faqs && ctrOverride.faqs.length >= 4 ? ctrOverride.faqs : enrichment.faqs),
+    () => (ctrOverride?.faqs && ctrOverride.faqs.length >= 3 ? ctrOverride.faqs : enrichment.faqs),
     [ctrOverride, enrichment]
   );
 

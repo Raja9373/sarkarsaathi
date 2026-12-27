@@ -394,13 +394,36 @@ export const centralOfficialSources: OfficialSource[] = [
   {
     name: 'Insurance Regulatory and Development Authority of India (IRDAI)',
     category: 'FINANCE & INVESTMENT',
-    description: 'Statutory body tasked with regulating and promoting the insurance and re-insurance industries in India.',
+    description: 'Statutory regulator for life, health, motor, and re-insurance companies in India. Check the new irdai.gov.in website, verify licensed insurers, and file policyholder grievances via Bima Bharosa.',
     authority: 'Ministry of Finance',
     officialUrl: 'https://www.irdai.gov.in/',
     sourceType: 'Regulator',
     type: 'CENTRAL',
-    services: ['Insurance policy guidelines', 'Pradhan Mantri Suraksha Bima Yojana norms', 'Insurer solvency verification'],
-    lastVerified: '2026-03-01'
+    seoTitle: 'IRDAI New Official Website (irdai.gov.in) 2026: Policyholder Grievance, Bima Bharosa & Insurer Check',
+    seoDescription: 'Official IRDAI website guide (2026): Access the revamped irdai.gov.in portal, check registered insurance companies, file claim complaints on Bima Bharosa (bimabharosa.irdai.gov.in), and verify agent licenses.',
+    limits2026: 'IRDAI operates its revamped official website at irdai.gov.in and mandatory policyholder grievance tracking at Bima Bharosa (bimabharosa.irdai.gov.in) with 15-day insurer resolution SLA and free Insurance Ombudsman escalation up to ₹50 Lakh claims.',
+    eligibility: 'All Indian policyholders, nominees, insurers, intermediaries, and prospective buyers of life, health, motor, crop, and general insurance policies regulated in India.',
+    officialLinks: [
+      { label: 'IRDAI New Official Website (irdai.gov.in)', url: 'https://www.irdai.gov.in/' },
+      { label: 'Bima Bharosa Grievance Portal', url: 'https://bimabharosa.irdai.gov.in/' },
+      { label: 'Insurance Ombudsman (cioins.co.in)', url: 'https://www.cioins.co.in/' },
+    ],
+    services: ['Insurance policy guidelines', 'Bima Bharosa grievance redressal', 'Insurer solvency & license verification'],
+    faqs: [
+      {
+        question: 'What is the new official website of IRDAI in 2026?',
+        answer: 'The authentic, revamped website of the Insurance Regulatory and Development Authority of India is https://www.irdai.gov.in/. Always verify the .gov.in domain before checking insurer lists or regulatory circulars.',
+      },
+      {
+        question: 'How can policyholders complain against an insurance company on IRDAI Bima Bharosa?',
+        answer: 'Register on bimabharosa.irdai.gov.in (or call the toll-free Bima Bharosa helpline 155255 / 1800-4254-732) with your policy number and insurer rejection letter. Unresolved disputes up to ₹50 Lakh can be escalated free to the Insurance Ombudsman.',
+      },
+      {
+        question: 'How can I check if an insurance company or agent is legitimately licensed by IRDAI?',
+        answer: 'Open irdai.gov.in and visit the “List of Insurers” or “Intermediaries” directory to confirm active IRDAI registration numbers before paying any life, health, or motor premium.',
+      },
+    ],
+    lastVerified: '2026-12-27'
   },
   {
     name: 'National Savings Institute (NSI)',

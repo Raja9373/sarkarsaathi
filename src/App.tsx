@@ -12,7 +12,12 @@ import { subsidyRepository } from './infrastructure/repositories/SubsidyReposito
 import { questionRepository } from './infrastructure/repositories/QuestionRepository';
 import { getGuideBySlug } from './data/editorialGuidesData';
 import { getOfficialSourceBySlug, getOfficialSourceSlug, stateOfficialSources } from './utils/officialSources';
-import { getInvestmentHighCtrOverride, getQuestionHighCtrOverride } from './utils/highCtrOverrides';
+import {
+  getInvestmentHighCtrOverride,
+  getQuestionHighCtrOverride,
+  getNewsHighCtrOverride,
+  getSubsidyHighCtrOverride,
+} from './utils/highCtrOverrides';
 import {
   isIndexableOpportunity,
   isIndexableInvestment,
@@ -439,17 +444,21 @@ export default function App() {
       } else if (currentRoute === '/news') {
         const item = newsRepository.getBySlug(selectedSlug);
         if (item) {
-          const canonicalPath = `/news/${item.slug || item.id || selectedSlug}`;
+          const slug = item.slug || item.id || selectedSlug;
+          const canonicalPath = `/news/${slug}`;
           const ogImage = getHubOgImage(canonicalPath);
-          const desc = item.description || item.whatHappened || item.title;
+          const newsCtr = getNewsHighCtrOverride(slug);
+          const desc = newsCtr?.description || item.description || item.whatHappened || item.title;
+          const seoTitle = newsCtr?.seoTitle || `${item.title} - Official Policy News & Updates | SarkarSaathi`;
+          const ogTitle = newsCtr?.seoTitle || `${item.title} - SarkarSaathi Policy News`;
           updateSEO({
-            title: `${item.title} - Official Policy News & Updates | SarkarSaathi`,
-            description: desc.length > 155 ? `${desc.slice(0, 152)}...` : desc,
+            title: seoTitle,
+            description: desc.length > 165 ? `${desc.slice(0, 162)}...` : desc,
             canonicalPath,
             keywords: `${item.title}, government policy news, gazette notification, ministry updates`,
             openGraph: {
-              title: `${item.title} - SarkarSaathi Policy News`,
-              description: desc.length > 155 ? `${desc.slice(0, 152)}...` : desc,
+              title: ogTitle,
+              description: desc.length > 165 ? `${desc.slice(0, 162)}...` : desc,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'article',
               image: ogImage,
@@ -464,25 +473,31 @@ export default function App() {
         const item = subsidyRepository.getBySlug(selectedSlug);
         if (item) {
           const isQuarantined = item.publicationState === 'QUARANTINED' || item.verificationStatus === 'UNVERIFIED';
-          const canonicalPath = `/subsidies/${item.slug || item.id || selectedSlug}`;
+          const slug = item.slug || item.id || selectedSlug;
+          const canonicalPath = `/subsidies/${slug}`;
           const ogImage = getHubOgImage(canonicalPath);
           const benefit = item.maximumBenefit || item.benefits || item.benefitType || 'Government Subsidy';
           const authority = item.ministry || item.authority || 'Government of India';
+          const subCtr = !isQuarantined ? getSubsidyHighCtrOverride(slug) : null;
           updateSEO({
-            title: isQuarantined 
+            title: isQuarantined
               ? `${item.title} (Under Review) - Government Subsidy | SarkarSaathi`
-              : `${item.title} - Subsidy Amount, Eligibility & Apply Online | SarkarSaathi`,
-            description: item.description 
-              ? `${item.title}: ${item.description.slice(0, 130)}...`
-              : `Official government subsidy scheme: ${item.title}. Benefit: ${benefit}. Authority: ${authority}. Check full eligibility and official application portal.`,
+              : subCtr?.seoTitle || `${item.title} - Subsidy Amount, Eligibility & Apply Online | SarkarSaathi`,
+            description:
+              subCtr?.description ||
+              (item.description
+                ? `${item.title}: ${item.description.slice(0, 130)}...`
+                : `Official government subsidy scheme: ${item.title}. Benefit: ${benefit}. Authority: ${authority}. Check full eligibility and official application portal.`),
             canonicalPath,
             keywords: `${item.title}, government subsidy, ${item.category || 'subsidy'}, apply online, dbt bharat, ${authority}`,
             noIndex: isQuarantined,
             openGraph: {
               title: isQuarantined
                 ? `${item.title} (Under Review)`
-                : `${item.title} - Government Subsidy & Benefits`,
-              description: `Benefit: ${benefit}. Implementing Ministry: ${authority}. Check verified eligibility criteria & official application portal on SarkarSaathi.`,
+                : subCtr?.seoTitle || `${item.title} - Government Subsidy & Benefits`,
+              description:
+                subCtr?.description ||
+                `Benefit: ${benefit}. Implementing Ministry: ${authority}. Check verified eligibility criteria & official application portal on SarkarSaathi.`,
               url: `${PRODUCTION_DOMAIN}${canonicalPath}`,
               type: 'article',
               image: ogImage,

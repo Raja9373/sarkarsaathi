@@ -6,6 +6,7 @@ import { CatalogQueryOptions, PaginatedResult } from '../ingestion/types';
 import { ContextualFAQSection } from './ContextualFAQSection';
 import { SocialShareBar, WhatsAppShareBanner } from './SocialShareBar';
 import { getSubsidyEnrichment } from '../utils/detailEnrichment';
+import { getSubsidyHighCtrOverride } from '../utils/highCtrOverrides';
 import { PRODUCTION_DOMAIN } from '../utils/seo';
 
 interface SubsidyHubProps {
@@ -406,6 +407,14 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
   const isQuarantined = item.publicationState === 'QUARANTINED' || item.verificationStatus === 'UNVERIFIED';
   const getFieldValue = (val?: string) => val && val.trim() ? val : "Not specified in the verified source.";
   const enrichment = useMemo(() => getSubsidyEnrichment(item), [item]);
+  const ctrOverride = useMemo(
+    () => (!isQuarantined ? getSubsidyHighCtrOverride(item.slug || item.id) : null),
+    [item, isQuarantined]
+  );
+  const effectiveFaqs = useMemo(
+    () => (ctrOverride?.faqs && ctrOverride.faqs.length >= 3 ? ctrOverride.faqs : enrichment.faqs),
+    [ctrOverride, enrichment]
+  );
 
   const relatedSubsidies = useMemo(() => {
     const allPublished = subsidyRepository
@@ -433,7 +442,7 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
     const faqLd = {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: enrichment.faqs.map((f) => ({
+      mainEntity: effectiveFaqs.map((f) => ({
         '@type': 'Question',
         name: f.question,
         acceptedAnswer: {
@@ -465,7 +474,7 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
     return () => {
       document.getElementById(scriptId)?.remove();
     };
-  }, [item, isQuarantined, enrichment]);
+  }, [item, isQuarantined, effectiveFaqs]);
 
   const handleInternalLink = (e: React.MouseEvent, route: string, slug?: string) => {
     if (onNavigate) {
@@ -545,8 +554,18 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
           </div>
         </div>
 
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-3">{item.title}</h1>
+        <div className="space-y-3">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{ctrOverride?.h1 || item.title}</h1>
+          {ctrOverride && (
+            <section className="p-4 sm:p-5 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-1.5">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                {ctrOverride.quickAnswerTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-900 font-medium leading-relaxed">
+                {ctrOverride.quickAnswerText}
+              </p>
+            </section>
+          )}
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">{item.description}</p>
         </div>
 
@@ -683,7 +702,7 @@ export function SubsidyDetailView({ item, onBack, onNavigate }: SubsidyDetailPro
               <span>Frequently Asked Questions — {item.title}</span>
             </h2>
             <div className="space-y-3">
-              {enrichment.faqs.map((faq, idx) => (
+              {effectiveFaqs.map((faq, idx) => (
                 <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">
                   <h3 className="text-xs sm:text-sm font-bold text-slate-900">Q{idx + 1}. {faq.question}</h3>
                   <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{faq.answer}</p>

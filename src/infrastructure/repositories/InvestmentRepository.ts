@@ -2358,6 +2358,14 @@ export class InvestmentSchemeRepository implements Repository<InvestmentScheme> 
     "id": "sch-44",
     "title": "Champion Services Sector Scheme (CSSS)",
     "slug": "champion-services-sector-scheme",
+    "seoTitle": "Champion Services Sector Scheme (CSSS) 2026: Full Form, ₹5,000 Cr Outlay & 12 Eligible Sectors",
+    "seoH1": "Champion Services Sector Scheme (CSSS) 2026: Full Form, 12 Priority Sectors, Grants & How to Apply",
+    "seoDescription": "CSSS full form is Champion Services Sector Scheme (₹5,000 Crore Department of Commerce outlay). Check all 12 eligible service sectors, nodal ministries, export incentives & official portal links.",
+    "quickAnswerText": "CSSS stands for Champion Services Sector Scheme — a ₹5,000 Crore Government of India umbrella initiative overseen by the Department of Commerce covering 12 priority service sectors (IT/ITeS, Tourism, Medical Value Travel, Logistics, Audio-Visual, Legal, Accounting, Education, Construction, Environment, Communication, and Finance). Eligible businesses apply via the respective nodal ministry sub-scheme.",
+    "officialLinks": [
+      { "label": "Department of Commerce CSSS Page (commerce.gov.in)", "url": "https://commerce.gov.in/trade-promotion/champion-services-sector-scheme" },
+      { "label": "Services Export Promotion Council (servicesepc.org)", "url": "https://www.servicesepc.org/" }
+    ],
     "description": "Umbrella national policy initiative formulated with a dedicated outlay of ₹5,000 Crore to develop, modernize, and boost export competitiveness across 12 identified Champion Services Sectors through coordinated sectoral interventions by nodal ministries.",
     "authority": "Department of Commerce, Ministry of Commerce and Industry",
     "category": "Services Sector Policy",
@@ -2369,7 +2377,7 @@ export class InvestmentSchemeRepository implements Repository<InvestmentScheme> 
     "benefits": "Sector-specific incentives, infrastructure grants, international marketing support, international accreditation facilitation, and digital platform development managed by individual nodal ministries.",
     "applicationProcess": "Applicants apply to specific sub-schemes and initiatives administered by the respective line ministries (e.g., Ministry of Tourism, Ministry of I&B, Ministry of Health, Ministry of Ayush).",
     "implementingAuthority": "Respective Nodal Ministries and Departments for the 12 Champion Services Sectors",
-    "lastVerifiedDate": "2026-03-16",
+    "lastVerifiedDate": "2026-12-27",
     "completenessLevel": "COMPLETE",
     "targetBeneficiaries": "Enterprises, institutions, and professionals operating across the 12 designated Champion Services Sectors in India",
     "financialParameters": "Central fund allocations distributed across 12 line ministries to execute sector-specific infrastructure, technology upgradation, international branding, and skill development schemes",
