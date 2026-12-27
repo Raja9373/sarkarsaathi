@@ -329,6 +329,58 @@ export function HomeView({ onNavigate }: HubProps) {
         </div>
       </section>
 
+      {/* Essential Citizen Schemes, Small Savings & Sector Hubs (2026) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700 mb-1">
+                Direct Internal Directory · Verified Canonical Pages
+              </p>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                Essential Citizen Schemes, Small Savings &amp; Sector Hubs (2026)
+              </h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs sm:text-sm">
+            {[
+              { href: '/subsidies/pm-kisan-samman-nidhi', label: 'PM-KISAN Samman Nidhi (₹6,000/yr)' },
+              { href: '/subsidies/pm-surya-ghar-muft-bijli-yojana', label: 'PM Surya Ghar Rooftop Solar (₹78,000)' },
+              { href: '/investments/national-savings-certificate', label: 'National Savings Certificate (NSC 7.7%)' },
+              { href: '/investments/post-office-savings-account', label: 'Post Office Savings Account (POSA)' },
+              { href: '/investments/cpse-etf-disinvestment', label: 'CPSE ETF Disinvestment Fund' },
+              { href: '/investments/bharat-bond-etf-april-2030', label: 'Bharat Bond ETF April 2030' },
+              { href: '/investment-schemes/pride-digital-ecosystem', label: 'PRIDE Digital Ecosystem Scheme' },
+              { href: '/investment-schemes/deep-tech-innovation-fund', label: 'Deep Tech Innovation Fund' },
+              { href: '/investment-schemes/atal-incubation-centres', label: 'Atal Incubation Centres (AIC)' },
+              { href: '/investment-schemes/credit-guarantee-scheme-for-startups', label: 'Credit Guarantee Scheme for Startups' },
+              { href: '/opportunities/sector/agriculture', label: 'Agriculture Sector Grants & Projects' },
+              { href: '/opportunities/sector/msme', label: 'MSME Sector Grants & Subsidies' },
+              { href: '/opportunities/sector/tourism', label: 'Tourism Infrastructure Sector Hub' },
+              { href: '/opportunities/sector/healthcare', label: 'Healthcare & Pharma Sector Hub' },
+              { href: '/opportunities/sector/quantum-technologies-deep-tech', label: 'Quantum & Deep Tech Sector Hub' },
+              { href: '/questions/q-gi-022', label: 'Government Investment Tax Rules FAQ' },
+              { href: '/questions/q-nw-009', label: 'Latest Policy Update Rules FAQ' },
+              { href: '/questions/q-tnd-005', label: 'GeM & Public Tender Compliance FAQ' },
+              { href: '/questions/q-is-007', label: 'Small Savings Scheme Rules FAQ' },
+              { href: '/tenders/procurement-enterprise-cloud-servers-san', label: 'Enterprise Cloud Servers Tender' },
+              { href: '/tenders/development-250mw-solar-park-transmission-system', label: '250MW Solar Park Transmission Tender' },
+              { href: '/news/niti-aayog-releases-state-energy-climate-index', label: 'NITI Aayog State Energy & Climate Index' },
+              { href: '/news/mca-simplifies-company-incorporation-portal-upgrades', label: 'MCA Company Incorporation Portal Upgrades' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => { e.preventDefault(); onNavigate(item.href); }}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50 hover:border-blue-300 text-slate-800 hover:text-blue-900 font-semibold transition truncate"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Featured Original Long-Form Editorial Handbooks & Policy Analysis (2026) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">

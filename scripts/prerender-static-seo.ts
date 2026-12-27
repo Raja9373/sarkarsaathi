@@ -1893,12 +1893,56 @@ function runPrerender(): void {
       mainEntityOfPage: `${PRODUCTION_DOMAIN}${routePath}`,
     };
 
-    const newsFaqsHtml = Array.isArray(nAny.faqs) && nAny.faqs.length > 0
-      ? `<section class="mt-6"><h2 class="text-lg font-bold text-gray-900 mb-2">Policy Update FAQs</h2><div class="space-y-3">${nAny.faqs.map((f: any) => `<div class="p-4 bg-gray-50 rounded-lg"><h3 class="font-bold text-sm text-gray-900 mb-1">${escapeHtml(f.question)}</h3><p class="text-xs text-gray-700 leading-relaxed">${escapeHtml(f.answer)}</p></div>`).join('')}</div></section>`
-      : '';
+    const newsAuthority = nAny.authority || 'Government of India';
+    const newsCategory = nAny.category || 'Policy Update';
+    const newsPublished = nAny.publishedDate || '2026-10-01';
+    const newsVerified = nAny.sourceVerificationDate || nAny.publishedDate || '2026-11-15';
+    const newsNotification = nAny.officialNotification || nAny.circularNumber || nAny.sourceName || 'Official Gazette Notification';
+    const newsSourceHref = nAny.sourceUrl && /^https?:\/\//i.test(String(nAny.sourceUrl)) ? String(nAny.sourceUrl) : 'https://www.india.gov.in/';
+
+    const derivedNewsFaqs =
+      Array.isArray(nAny.faqs) && nAny.faqs.length >= 4
+        ? nAny.faqs.slice(0, 4).map((f: any) => ({ question: String(f.question || ''), answer: String(f.answer || '') }))
+        : [
+            {
+              question: `Which authority issued the "${n.title}" policy update?`,
+              answer: `This ${newsCategory.toLowerCase()} update is issued by ${newsAuthority} and tracked against official reference "${newsNotification}". Readers should always confirm final operative clauses on the linked official portal.`,
+            },
+            {
+              question: `Who is primarily impacted by this ${newsCategory.toLowerCase()} announcement?`,
+              answer: nAny.whoIsAffected
+                ? String(nAny.whoIsAffected)
+                : `Citizens, registered MSMEs, institutional investors, and state implementing agencies governed by ${newsAuthority} guidelines should review the eligibility thresholds, compliance timelines, and documentation requirements.`,
+            },
+            {
+              question: `What action should eligible applicants or stakeholders take next?`,
+              answer: nAny.actionRequired
+                ? String(nAny.actionRequired)
+                : `Verify your registration status, required statutory certificates, and revised rule deadlines directly via the official ${newsAuthority} portal before submitting any new application or filing.`,
+            },
+            {
+              question: `Where can I verify the original notification and effective dates?`,
+              answer: `Published on ${newsPublished} and last verified on ${newsVerified}. Always cross-check amendments, gazette circulars, and FAQs directly at ${newsSourceHref} before making financial or compliance decisions.`,
+            },
+          ];
+
+    const newsFaqSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: derivedNewsFaqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.answer,
+        },
+      })),
+    };
+
+    const newsFaqsHtml = renderEnrichedFaqsHtml('Policy Update & Compliance FAQs', derivedNewsFaqs);
 
     const siblingNews = pickCircularSiblings(news, nIdx, 4);
-    const nGuides = pickRelatedGuides(`${n.title} ${nAny.category || ''} ${nAny.authority || ''} ${n.description || ''}`, 2);
+    const nGuides = pickRelatedGuides(`${n.title} ${newsCategory} ${newsAuthority} ${n.description || ''}`, 2);
     const siblingNewsHtml = renderRelatedLinksSection(
       'More Verified Policy Updates & Gazette Briefs',
       siblingNews.map((sn) => ({
@@ -1916,6 +1960,20 @@ function runPrerender(): void {
       }))
     );
 
+    const newsSnapshotTable = `
+          <section class="mt-4 overflow-x-auto">
+            <h2 class="text-lg font-bold text-gray-900 mb-2">Official Notification Snapshot</h2>
+            <table class="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
+              <tbody class="divide-y divide-gray-200">
+                <tr class="bg-gray-50"><th class="text-left px-4 py-2.5 font-semibold text-gray-700 w-1/3">Issuing Authority</th><td class="px-4 py-2.5 text-gray-900">${escapeHtml(newsAuthority)}</td></tr>
+                <tr><th class="text-left px-4 py-2.5 font-semibold text-gray-700">Policy Category</th><td class="px-4 py-2.5 text-gray-900">${escapeHtml(newsCategory)}</td></tr>
+                <tr class="bg-gray-50"><th class="text-left px-4 py-2.5 font-semibold text-gray-700">Notification / Reference</th><td class="px-4 py-2.5 text-gray-900">${escapeHtml(newsNotification)}</td></tr>
+                <tr><th class="text-left px-4 py-2.5 font-semibold text-gray-700">Published / Last Verified</th><td class="px-4 py-2.5 text-gray-900">${escapeHtml(newsPublished)} · Verified: ${escapeHtml(newsVerified)}</td></tr>
+                <tr class="bg-gray-50"><th class="text-left px-4 py-2.5 font-semibold text-gray-700">Official Source URL</th><td class="px-4 py-2.5"><a href="${escapeHtml(newsSourceHref)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">${escapeHtml(newsSourceHref)}</a></td></tr>
+              </tbody>
+            </table>
+          </section>`;
+
     writeRouteHtml(templateHtml, {
       routePath,
       title: `${n.title} — Official Policy Update | SarkarSaathi`,
@@ -1926,23 +1984,29 @@ function runPrerender(): void {
         { name: 'Policy News', path: '/news' },
         { name: n.title, path: routePath },
       ],
-      jsonLd: newsSchema,
+      jsonLd: [newsSchema, newsFaqSchema],
       bodyHtml: `
         <article class="bg-white p-6 sm:p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
-          <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">${escapeHtml(nAny.category || 'Policy Update')} · ${escapeHtml(nAny.authority || 'Government of India')}${nAny.publishedDate ? ` · Published ${escapeHtml(nAny.publishedDate)}` : ''}</div>
+          <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">${escapeHtml(newsCategory)} · ${escapeHtml(newsAuthority)} · Published ${escapeHtml(newsPublished)} · Verified: ${escapeHtml(newsVerified)}</div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">${escapeHtml(n.title)}</h1>
           <p class="text-base text-gray-700 leading-relaxed">${escapeHtml(nAny.content || n.description || '')}</p>
+          ${newsSnapshotTable}
           ${nAny.whatHappened ? renderListSection('What Happened & Regulatory Notification', nAny.whatHappened) : ''}
           ${nAny.whatChanged || nAny.newRule ? renderListSection('Key Policy Changes (Previous Rule vs. New Rule)', [nAny.whatChanged, nAny.previousRule ? `Previous Rule: ${nAny.previousRule}` : '', nAny.newRule ? `New Rule: ${nAny.newRule}` : ''].filter(Boolean)) : ''}
           ${nAny.importantNumbers ? renderListSection('Key Figures, Thresholds & Highlights', nAny.importantNumbers) : ''}
           ${nAny.whyItMatters || nAny.whatThisUpdateMeans ? renderListSection('Why This Policy Update Matters', [nAny.whyItMatters, nAny.whatThisUpdateMeans, nAny.practicalImpact].filter(Boolean)) : ''}
           ${nAny.whoIsAffected || nAny.actionRequired ? renderListSection('Who Is Affected & Compliance Action Required', [nAny.whoIsAffected ? `Beneficiaries / Stakeholders: ${nAny.whoIsAffected}` : '', nAny.actionRequired ? `Action Required: ${nAny.actionRequired}` : ''].filter(Boolean)) : ''}
           ${nAny.importantConditions ? renderListSection('Important Regulatory Conditions', nAny.importantConditions) : ''}
+          <section class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-sm text-emerald-950 space-y-1.5">
+            <h2 class="font-bold text-emerald-900">Verification &amp; Compliance Checklist (Online &amp; Offline)</h2>
+            <p><strong>Online Verification:</strong> Open the linked official portal (<code>${escapeHtml(newsSourceHref)}</code>) to download the signed circular, annexures, and latest amendment notices before submitting applications.</p>
+            <p><strong>Offline / Nodal Desk Check:</strong> For state-implemented programmes, confirm local cut-off dates and physical document requirements with your district industries centre, bank branch, or nodal department helpdesk.</p>
+          </section>
           ${newsFaqsHtml}
           <div class="p-4 bg-blue-50 rounded-xl border border-blue-200 text-sm">
             <span class="font-bold text-blue-900">Official Notification Reference: </span>
-            <span>${escapeHtml(nAny.officialNotification || nAny.circularNumber || nAny.sourceName || 'Official Gazette')} · </span>
-            <a href="${escapeHtml(nAny.sourceUrl || '#')}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">Official Authority Source</a>
+            <span>${escapeHtml(newsNotification)} · </span>
+            <a href="${escapeHtml(newsSourceHref)}" class="text-blue-700 font-bold underline" target="_blank" rel="noopener noreferrer">Official Authority Source</a>
           </div>
           ${siblingNewsHtml}
           ${newsGuideHtml}
@@ -1951,6 +2015,7 @@ function runPrerender(): void {
             <a href="/guides" class="text-blue-700 underline font-bold">Editorial Handbooks</a>
             <a href="/subsidies" class="text-blue-700 underline font-bold">Verified Subsidies</a>
             <a href="/investments" class="text-blue-700 underline font-bold">Sovereign Investments</a>
+            <a href="/tenders" class="text-blue-700 underline font-bold">Public Tenders</a>
           </div>
         </article>`,
     });

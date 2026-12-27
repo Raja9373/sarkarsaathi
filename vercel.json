@@ -38,8 +38,188 @@
       "permanent": true
     },
     {
+      "source": "/official-sources/myscheme",
+      "destination": "/official-sources/myscheme-portal",
+      "permanent": true
+    },
+    {
+      "source": "/subsidies/pmay",
+      "destination": "/subsidies/pradhan-mantri-awas-yojana-urban",
+      "permanent": true
+    },
+    {
+      "source": "/subsidies/pm-kisan",
+      "destination": "/subsidies/pm-kisan-samman-nidhi",
+      "permanent": true
+    },
+    {
+      "source": "/investments/floating-rate-savings-bonds",
+      "destination": "/investments/rbi-floating-rate-savings-bonds-2020",
+      "permanent": true
+    },
+    {
+      "source": "/investments/national-savings-time-deposit",
+      "destination": "/investments/post-office-time-deposit",
+      "permanent": true
+    },
+    {
+      "source": "/investments/sovereign-gold-bond-scheme",
+      "destination": "/investments/sovereign-gold-bonds",
+      "permanent": true
+    },
+    {
+      "source": "/state/andaman-nicobar",
+      "destination": "/opportunities/state/andaman-nicobar-islands",
+      "permanent": true
+    },
+    {
+      "source": "/state/andaman-and-nicobar-islands",
+      "destination": "/opportunities/state/andaman-nicobar-islands",
+      "permanent": true
+    },
+    {
+      "source": "/state/dadra-nagar-haveli-daman-diu",
+      "destination": "/opportunities/state/dadra-nagar-haveli-and-daman-diu",
+      "permanent": true
+    },
+    {
+      "source": "/state/dadra-and-nagar-haveli-and-daman-and-diu",
+      "destination": "/opportunities/state/dadra-nagar-haveli-and-daman-diu",
+      "permanent": true
+    },
+    {
+      "source": "/state/jammu-and-kashmir",
+      "destination": "/opportunities/state/jammu-kashmir",
+      "permanent": true
+    },
+    {
       "source": "/state/:state",
       "destination": "/opportunities/state/:state",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/pm-kisan-samman-nidhi-yojana",
+      "destination": "/subsidies/pm-kisan-samman-nidhi",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/pm-surya-ghar-muft-bijli-scheme",
+      "destination": "/subsidies/pm-surya-ghar-muft-bijli-yojana",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/aadhaar-card-new-update",
+      "destination": "/official-sources",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/:slug(delhi-.*)",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/fssai-food-license-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/marriage-certificate-delhi-revenue",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/dda-housing-scheme-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/yojana/:slug*",
+      "destination": "/subsidies",
+      "permanent": true
+    },
+    {
+      "source": "/service/ayushman-arogya-mandir-service",
+      "destination": "/subsidies/ayushman-bharat-pmjay",
+      "permanent": true
+    },
+    {
+      "source": "/service/:slug(delhi-.*)",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/service/dda-freehold-conveyance-deed",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/service/marriage-certificate-delhi-revenue",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/service/fire-noc-renewal-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/service/mcd-311-civic-complaints-app",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/service/rti-online-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/service/:slug*",
+      "destination": "/official-sources",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/ayushman-bharat-pmjay-card",
+      "destination": "/subsidies/ayushman-bharat-pmjay",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/:slug(delhi-.*)",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/fire-noc-renewal-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/rti-online-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/mcd-property-tax-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/dda-housing-scheme-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/fssai-food-license-delhi",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/igl-png-gas-connection-bill-pay",
+      "destination": "/opportunities/state/delhi",
+      "permanent": true
+    },
+    {
+      "source": "/scheme/:slug*",
+      "destination": "/subsidies",
       "permanent": true
     },
     {
@@ -99,6 +279,11 @@
     },
     {
       "source": "/andaman-and-nicobar-islands/:service*",
+      "destination": "/opportunities/state/andaman-nicobar-islands",
+      "permanent": true
+    },
+    {
+      "source": "/andaman-nicobar/:service*",
       "destination": "/opportunities/state/andaman-nicobar-islands",
       "permanent": true
     },
@@ -329,7 +514,15 @@
   ],
   "rewrites": [
     {
-      "source": "/subsidies/gov-subsidy-benefit-scheme-:slug*",
+      "source": "/subsidies/:slug(gov-subsidy-benefit-scheme-.*)",
+      "destination": "/api/status?code=410"
+    },
+    {
+      "source": "/subsidies/:slug(verified-government-subsidy-scheme-.*)",
+      "destination": "/api/status?code=410"
+    },
+    {
+      "source": "/opportunities/:path*",
       "destination": "/api/status?code=410"
     },
     {
@@ -337,7 +530,7 @@
       "destination": "/"
     },
     {
-      "source": "/(search|admin|opportunities|investments)/:path*",
+      "source": "/(search|admin|investments)/:path*",
       "destination": "/"
     }
   ]

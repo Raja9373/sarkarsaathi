@@ -2017,7 +2017,7 @@
     "search_intent": "informational",
     "audience": "citizens",
     "geography": "India (All)",
-    "suggested_existing_page": "/official-sources/myscheme",
+    "suggested_existing_page": "/official-sources/myscheme-portal",
     "alternate_phrasings": [
       "myScheme portal check eligibility step by step",
       "Can I apply directly on myScheme portal?",
@@ -4341,7 +4341,7 @@
     "search_intent": "transactional",
     "audience": "farmers",
     "geography": "India (All)",
-    "suggested_existing_page": "/subsidies/pm-kisan",
+    "suggested_existing_page": "/subsidies/pm-kisan-samman-nidhi",
     "alternate_phrasings": [
       "Why is PM-KISAN installment stopped due to land seeding issue and how to fix it?",
       "PM KISAN me Land Seeding No ko Yes kaise kare?",
@@ -4395,7 +4395,7 @@
     "search_intent": "status_tracking",
     "audience": "farmers",
     "geography": "India (All)",
-    "suggested_existing_page": "/subsidies/pm-kisan",
+    "suggested_existing_page": "/subsidies/pm-kisan-samman-nidhi",
     "alternate_phrasings": [
       "How to check if bank account is linked to NPCI Aadhaar mapper for PM-KISAN?",
       "PM KISAN ka paisa aane ke liye bank me Aadhaar DBT kaise chalu kare?",
@@ -4449,7 +4449,7 @@
     "search_intent": "transactional",
     "audience": "farmers",
     "geography": "India (All)",
-    "suggested_existing_page": "/subsidies/pm-kisan",
+    "suggested_existing_page": "/subsidies/pm-kisan-samman-nidhi",
     "alternate_phrasings": [
       "Can PM-KISAN eKYC be completed through face scanning on phone without OTP?",
       "PM KISAN app me Face Authentication se eKYC kaise kare?",
@@ -4503,7 +4503,7 @@
     "search_intent": "eligibility_check",
     "audience": "farmers",
     "geography": "India (All)",
-    "suggested_existing_page": "/subsidies/pm-kisan",
+    "suggested_existing_page": "/subsidies/pm-kisan-samman-nidhi",
     "alternate_phrasings": [
       "Are income tax paying farmers or government servants eligible for PM-KISAN?",
       "PM KISAN me kaun kaun se log apatra (ineligible) hain?",
@@ -4557,7 +4557,7 @@
     "search_intent": "eligibility_check",
     "audience": "citizens",
     "geography": "India (All)",
-    "suggested_existing_page": "/subsidies/pmay",
+    "suggested_existing_page": "/subsidies/pradhan-mantri-awas-yojana-urban",
     "alternate_phrasings": [
       "What is the annual income limit for EWS and LIG under PMAY Urban 2.0?",
       "PMAY Urban 2.0 me home loan subsidy ke naye niyam kya hain?",
@@ -4611,7 +4611,7 @@
     "search_intent": "eligibility_check",
     "audience": "women",
     "geography": "India (All)",
-    "suggested_existing_page": "/subsidies/pmay",
+    "suggested_existing_page": "/subsidies/pradhan-mantri-awas-yojana-urban",
     "alternate_phrasings": [
       "Is it compulsory to include a woman's name in property title for PMAY subsidy?",
       "PMAY me mahila ke naam par makan hona kyu zaroori hai?",

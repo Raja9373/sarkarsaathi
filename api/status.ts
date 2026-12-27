@@ -14,17 +14,22 @@ export default function handler(req: any, res: any) {
 
   res.status(statusCode);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  if (statusCode === 404) {
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+  }
   res.setHeader('Cache-Control', 'public, max-age=3600');
+
+  const robotsMeta =
+    statusCode === 404
+      ? `    <meta name="robots" content="noindex, follow" />\n    <meta name="googlebot" content="noindex, follow" />\n`
+      : '';
 
   res.send(`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, follow" />
-    <meta name="googlebot" content="noindex, follow" />
-    <title>${heading} | SarkarSaathi</title>
+${robotsMeta}    <title>${heading} | SarkarSaathi</title>
     <style>
       body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 32px 16px; }
       .card { max-width: 640px; margin: 40px auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }

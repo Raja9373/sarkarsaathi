@@ -1440,7 +1440,7 @@ const newQuestions = [
     answer_status: "UNANSWERED",
     verification_status: "GOV_VERIFIED",
     last_verified_at: "2026-10-09",
-    suggested_existing_page: "/subsidies/pm-kisan",
+    suggested_existing_page: "/subsidies/pm-kisan-samman-nidhi",
     related_question_ids: ["Q-SB-002", "Q-SB-009", "Q-SB-010"],
     relationships: {
       broader_question: "Q-SB-002",
@@ -1485,7 +1485,7 @@ const newQuestions = [
     answer_status: "UNANSWERED",
     verification_status: "GOV_VERIFIED",
     last_verified_at: "2026-10-09",
-    suggested_existing_page: "/subsidies/pm-kisan",
+    suggested_existing_page: "/subsidies/pm-kisan-samman-nidhi",
     related_question_ids: ["Q-SB-002", "Q-SB-008"],
     relationships: {
       broader_question: "Q-SB-002",
@@ -1530,7 +1530,7 @@ const newQuestions = [
     answer_status: "UNANSWERED",
     verification_status: "GOV_VERIFIED",
     last_verified_at: "2026-10-09",
-    suggested_existing_page: "/subsidies/pm-kisan",
+    suggested_existing_page: "/subsidies/pm-kisan-samman-nidhi",
     related_question_ids: ["Q-SB-002", "Q-SB-008"],
     relationships: {
       broader_question: "Q-SB-002",
@@ -1575,7 +1575,7 @@ const newQuestions = [
     answer_status: "UNANSWERED",
     verification_status: "GOV_VERIFIED",
     last_verified_at: "2026-10-09",
-    suggested_existing_page: "/subsidies/pm-kisan",
+    suggested_existing_page: "/subsidies/pm-kisan-samman-nidhi",
     related_question_ids: ["Q-SB-002"],
     relationships: {
       broader_question: "Q-SB-002",
@@ -1620,7 +1620,7 @@ const newQuestions = [
     answer_status: "UNANSWERED",
     verification_status: "GOV_VERIFIED",
     last_verified_at: "2026-10-09",
-    suggested_existing_page: "/subsidies/pmay",
+    suggested_existing_page: "/subsidies/pradhan-mantri-awas-yojana-urban",
     related_question_ids: ["Q-SB-004", "Q-SB-013"],
     relationships: {
       broader_question: "Q-SB-004",
@@ -1665,7 +1665,7 @@ const newQuestions = [
     answer_status: "UNANSWERED",
     verification_status: "GOV_VERIFIED",
     last_verified_at: "2026-10-09",
-    suggested_existing_page: "/subsidies/pmay",
+    suggested_existing_page: "/subsidies/pradhan-mantri-awas-yojana-urban",
     related_question_ids: ["Q-SB-004", "Q-SB-012"],
     relationships: {
       broader_question: "Q-SB-004",
