@@ -1,5 +1,13 @@
 export default function handler(req: any, res: any) {
-  const rawCode = Number(req?.query?.code);
+  let rawCode = Number(req?.query?.code);
+  if (!rawCode && req?.url) {
+    try {
+      const parsed = new URL(req.url, 'https://sarkarsaathi.org');
+      rawCode = Number(parsed.searchParams.get('code'));
+    } catch {
+      // ignore malformed URL
+    }
+  }
   const statusCode = rawCode === 410 ? 410 : 404;
 
   const heading =
@@ -12,7 +20,11 @@ export default function handler(req: any, res: any) {
       ? 'This legacy scheme or programme entry has been retired from active publication because official notification guidelines could not be independently verified.'
       : 'The requested scheme, investment, or government resource could not be found on SarkarSaathi.';
 
-  res.status(statusCode);
+  if (typeof res.status === 'function') {
+    res.status(statusCode);
+  } else {
+    res.statusCode = statusCode;
+  }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   if (statusCode === 404) {
     res.setHeader('X-Robots-Tag', 'noindex, follow');
@@ -24,7 +36,7 @@ export default function handler(req: any, res: any) {
       ? `    <meta name="robots" content="noindex, follow" />\n    <meta name="googlebot" content="noindex, follow" />\n`
       : '';
 
-  res.send(`<!doctype html>
+  const html = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -52,5 +64,11 @@ ${robotsMeta}    <title>${heading} | SarkarSaathi</title>
       </nav>
     </main>
   </body>
-</html>`);
+</html>`;
+
+  if (typeof res.send === 'function') {
+    res.send(html);
+  } else {
+    res.end(html);
+  }
 }

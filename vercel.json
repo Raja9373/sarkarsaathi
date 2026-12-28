@@ -258,12 +258,12 @@
       "permanent": true
     },
     {
-      "source": "/:section(opportunities|subsidies|investments|investment-schemes|tenders|questions|guides|news|official-sources)/:prefix(.*)---:suffix(.*)",
+      "source": "/:section(investments|investment-schemes|tenders|questions|guides|news|official-sources)/:prefix(.*)---:suffix(.*)",
       "destination": "/:section/:prefix-:suffix",
       "permanent": true
     },
     {
-      "source": "/:section(opportunities|subsidies|investments|investment-schemes|tenders|questions|guides|news|official-sources)/:prefix(.*)--:suffix(.*)",
+      "source": "/:section(investments|investment-schemes|tenders|questions|guides|news|official-sources)/:prefix(.*)--:suffix(.*)",
       "destination": "/:section/:prefix-:suffix",
       "permanent": true
     },
