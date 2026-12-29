@@ -239,12 +239,36 @@ function buildBreadcrumbNavHtml(steps?: BreadcrumbStep[]): string {
   return `<nav aria-label="Breadcrumb" class="mb-4 text-xs sm:text-sm text-gray-600"><ol class="flex flex-wrap items-center">${items.join('')}</ol></nav>`;
 }
 
+function tightenSeoTitle(rawTitle: string): string {
+  const clean = String(rawTitle || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= 72) return clean;
+  // Remove redundant boilerplate suffixes while keeping exact page identity, 2026 rates & brand
+  const compact = clean
+    .replace(/\s+[—|-]\s+Official Policy Update\s*\|\s*SarkarSaathi$/i, ' | SarkarSaathi')
+    .replace(/\s+[—|-]\s+Verified Rule & Hindi Guide\s*[—|-]\s*SarkarSaathi$/i, ' | SarkarSaathi')
+    .replace(/\s+[—|-]\s+Nodal Agency, Incentives & DPR Guide\s*\|\s*SarkarSaathi$/i, ' | SarkarSaathi')
+    .replace(/\s+[—|-]\s+Verified Official Government Portal Guide\s*\|\s*SarkarSaathi$/i, ' | SarkarSaathi')
+    .replace(/\s*\(2026\)\s+[—|-]\s+Interest Rate, Rules, Calculator & Benefits\s*\|\s*SarkarSaathi$/i, ' (2026) | SarkarSaathi')
+    .replace(/\s+[—|-]\s+Official Tender Notice & Value\s*\|\s*SarkarSaathi$/i, ' | SarkarSaathi');
+  if (compact.length <= 74) return compact;
+  return compact;
+}
+
+function tightenMetaDescription(rawDesc: string, maxLen: number = 158): string {
+  const clean = String(rawDesc || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const base = lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced;
+  return `${base.replace(/[,;:—–\-\s]+$/, '')}…`;
+}
+
 function buildHtmlDocument(templateHtml: string, meta: PageMeta): string {
   const cleanCanonical = (meta.canonicalPath || meta.routePath).replace(/^\/+|\/+$/g, '').toLowerCase();
   const canonicalUrl = cleanCanonical ? `${PRODUCTION_DOMAIN}/${cleanCanonical}` : `${PRODUCTION_DOMAIN}/`;
   const ogImage = getHubOgImage(meta.canonicalPath || meta.routePath);
-  const safeTitle = escapeHtml(meta.title);
-  const safeDesc = escapeHtml(meta.description.slice(0, 165));
+  const safeTitle = escapeHtml(tightenSeoTitle(meta.title));
+  const safeDesc = escapeHtml(tightenMetaDescription(meta.description, 158));
   const safeKeywords = meta.keywords ? escapeHtml(meta.keywords) : '';
 
   let html = templateHtml;
@@ -298,6 +322,7 @@ function buildHtmlDocument(templateHtml: string, meta: PageMeta): string {
   if (meta.omitCanonical) {
     html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/gi, '');
     html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/gi, '');
+    html = html.replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '');
   } else {
     if (/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i.test(html)) {
       html = html.replace(
@@ -315,6 +340,12 @@ function buildHtmlDocument(templateHtml: string, meta: PageMeta): string {
     } else {
       html = html.replace('</head>', `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n  </head>`);
     }
+    // Self-referencing hreflang tags for Indian English audience worldwide
+    html = html.replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '');
+    if (!meta.noIndex) {
+      const hreflangTags = `    <link rel="alternate" hreflang="en-IN" href="${escapeHtml(canonicalUrl)}" />\n    <link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}" />\n`;
+      html = html.replace('</head>', `${hreflangTags}  </head>`);
+    }
   }
   html = html.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
@@ -329,16 +360,14 @@ function buildHtmlDocument(templateHtml: string, meta: PageMeta): string {
     `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`
   );
 
-  // 5. Inject Page-Specific JSON-LD (plus BreadcrumbList if missing) before </head>
+  // 5. Inject Page-Specific JSON-LD (plus top-level BreadcrumbList if missing) before </head>
   const schemasToInject: Array<Record<string, any>> = meta.jsonLd
     ? Array.isArray(meta.jsonLd)
       ? [...meta.jsonLd]
       : [meta.jsonLd]
     : [];
-  const hasBreadcrumbSchema = schemasToInject.some(
-    (s) => s['@type'] === 'BreadcrumbList' || Boolean(s.breadcrumb)
-  );
-  if (meta.breadcrumbs && meta.breadcrumbs.length > 0 && !hasBreadcrumbSchema) {
+  const hasTopLevelBreadcrumb = schemasToInject.some((s) => s['@type'] === 'BreadcrumbList');
+  if (meta.breadcrumbs && meta.breadcrumbs.length > 0 && !hasTopLevelBreadcrumb) {
     schemasToInject.push(buildBreadcrumbSchema(meta.breadcrumbs));
   }
   if (schemasToInject.length > 0) {
@@ -998,6 +1027,12 @@ function runPrerender(): void {
             </ul>
             <p class="pt-2">For official citizen grievances regarding actual government scheme disbursements (such as PM-KISAN DBT failures or PM Surya Ghar DISCOM delays), please use the official <a href="/official-sources" class="text-blue-700 underline font-semibold">Verified .gov.in Official Portals Directory</a> or read our <a href="/about" class="text-blue-700 underline font-semibold">4-Stage Editorial Verification Methodology</a> and <a href="/disclaimer" class="text-blue-700 underline font-semibold">Non-Affiliation Disclaimer</a>.</p>
           </section>
+
+          <section class="space-y-2 text-sm text-gray-700 pt-4 border-t border-gray-200">
+            <h2 class="text-lg font-bold text-gray-900">Editorial Independence, Transparency &amp; Public Interest Standards</h2>
+            <p>SarkarSaathi.org is maintained independently for public civic literacy across India. We do not accept paid placements to promote unverified schemes, loan apps, or private intermediaries. Every correction request submitted to our desk is logged, checked directly against primary government notifications, and reflected with an updated verification date so readers can always assess recency and accuracy before taking action.</p>
+            <p>Media inquiries, academic research citations, and institutional feedback on public digital infrastructure guides are welcomed through the editorial address listed above.</p>
+          </section>
         </article>`,
     },
     {
@@ -1064,6 +1099,9 @@ function runPrerender(): void {
 
           <h2 class="text-lg font-bold text-gray-900 mt-6">4. Warning Against Fraudulent Middlemen</h2>
           <p>SarkarSaathi.org never charges fees for scheme guidance, never acts as an intermediary, and never collects fees to expedite government approvals. Apply exclusively through official government portals or authorized Common Service Centres (CSCs).</p>
+
+          <h2 class="text-lg font-bold text-gray-900 mt-6">5. Editorial Review, Source Attribution &amp; Corrections</h2>
+          <p>Our research desk prioritizes official gazettes, Ministry of Finance circulars, RBI master directions, NABARD/SIDBI guidelines, and authenticated state portals. If you notice any discrepancy between a published summary and a newer official notification, please notify us via our <a href="/contact" class="text-blue-700 font-semibold underline">Editorial Correction Desk</a> along with the authoritative source link so we can review and update the page within 24–48 business hours.</p>
         </article>`,
     },
     {
@@ -1092,6 +1130,9 @@ function runPrerender(): void {
 
           <h2 class="text-lg font-bold text-gray-900 mt-6">4. Governing Law &amp; Jurisdiction</h2>
           <p>These Terms shall be governed by and interpreted in accordance with the laws of India. Any disputes arising out of or related to the use of this website shall be subject to the exclusive jurisdiction of the competent courts in New Delhi, India.</p>
+
+          <h2 class="text-lg font-bold text-gray-900 mt-6">5. External Links, Data Updates &amp; Contact Information</h2>
+          <p>SarkarSaathi.org includes direct citations to external government portals (<code>.gov.in</code>, <code>.nic.in</code>, and statutory regulatory domains) strictly for citizen convenience. We are not responsible for external portal downtime, revised circulars, or changes to third-party web policies. For questions regarding these Terms, content licensing, or editorial corrections, please review our <a href="/privacy-policy" class="text-blue-700 font-semibold underline">Privacy Policy</a>, <a href="/disclaimer" class="text-blue-700 font-semibold underline">Disclaimer</a>, or contact <a href="mailto:support@sarkarsaathi.org" class="text-blue-700 font-semibold underline">support@sarkarsaathi.org</a>.</p>
         </article>`,
     },
   ];
@@ -2552,9 +2593,15 @@ function runPrerender(): void {
       ...(oppFaqSchema ? [oppFaqSchema] : []),
     ];
 
-    const stateSlugMatch = opp.state && !/^all india/i.test(opp.state)
+    const rawStateSlug = opp.state && !/^(all india|pan[- ]india|multiple|central|national)/i.test(opp.state.trim())
       ? opp.state.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
       : '';
+    const validStateSlugs = new Set(
+      stateOfficialSources.map((s) =>
+        (s.state || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+      )
+    );
+    const stateSlugMatch = rawStateSlug && validStateSlugs.has(rawStateSlug) ? rawStateSlug : '';
 
     writeRouteHtml(templateHtml, {
       routePath,

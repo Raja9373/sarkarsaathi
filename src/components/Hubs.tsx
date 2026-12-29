@@ -437,6 +437,14 @@ export function HomeView({ onNavigate }: HubProps) {
               { href: '/tenders/development-250mw-solar-park-transmission-system', label: '250MW Solar Park Transmission Tender' },
               { href: '/news/niti-aayog-releases-state-energy-climate-index', label: 'NITI Aayog State Energy & Climate Index' },
               { href: '/news/mca-simplifies-company-incorporation-portal-upgrades', label: 'MCA Company Incorporation Portal Upgrades' },
+              { href: '/opportunities/sector/infrastructure', label: 'Infrastructure Sector Projects Hub' },
+              { href: '/opportunities/sector/education', label: 'Education & Skill Sector Hub' },
+              { href: '/opportunities/sector/technology', label: 'Technology & Innovation Sector Hub' },
+              { href: '/opportunities/sector/renewable-energy', label: 'Renewable Energy Sector Hub' },
+              { href: '/opportunities/sector/manufacturing', label: 'Manufacturing Sector Grants Hub' },
+              { href: '/opportunities/sector/defense', label: 'Defence & Aerospace Sector Hub' },
+              { href: '/opportunities/sector/it-ites-technology-parks', label: 'IT/ITeS & Technology Parks Hub' },
+              { href: '/opportunities/sector/renewable-energy-solar', label: 'Solar & Green Energy Sector Hub' },
             ].map((item) => (
               <a
                 key={item.href}

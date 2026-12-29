@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit",
     "preview": "vite preview --port 3000 --host",
     "check-sources": "tsx scripts/check-sources.ts",
-    "generate-sitemap": "tsx scripts/generate-sitemap.ts"
+    "generate-sitemap": "tsx scripts/generate-sitemap.ts",
+    "seo-audit": "tsx scripts/audit-seo-freshness.ts"
   },
   "dependencies": {
     "react": "^18.3.1",
